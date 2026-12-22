@@ -23,7 +23,7 @@ const (
 )
 
 // Version is the SDK version sent as sdk.version.
-const Version = "0.1.0"
+const Version = "0.2.0"
 
 // Result is the 202 Accepted ingest body.
 // EventID is the stored event row id. EventUUID is the client-generated id.
@@ -67,6 +67,7 @@ type event struct {
 	Exception   exceptionBody     `json:"exception"`
 	Stacktrace  []frame           `json:"stacktrace,omitempty"`
 	Request     map[string]any    `json:"request,omitempty"`
+	Response    map[string]any    `json:"response,omitempty"`
 	User        map[string]any    `json:"user,omitempty"`
 	Runtime     map[string]string `json:"runtime,omitempty"`
 	Tags        map[string]string `json:"tags,omitempty"`
@@ -103,6 +104,7 @@ type eventMeta struct {
 	extra       map[string]any
 	user        map[string]any
 	request     map[string]any
+	response    map[string]any
 }
 
 func newEventID() (string, error) {

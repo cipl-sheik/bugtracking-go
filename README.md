@@ -57,11 +57,15 @@ client.CaptureMessage(ctx, "checkout queue is behind")
 
 `Capture` uses level `error`. `CaptureMessage` uses level `info`. `CapturePanic` and `Recover` use level `fatal`. Override one event with `bugtrack.WithLevel`.
 
-Other event options: `WithTag`, `WithTags`, `WithUser`, `WithExtra`, `WithRequest`, and `WithTransaction`.
+Other event options: `WithTag`, `WithTags`, `WithUser`, `WithExtra`, `WithRequest`, `WithResponseStatus`, and `WithTransaction`.
+
+```go
+client.Capture(ctx, err, bugtrack.WithResponseStatus(403))
+```
 
 ## net/http
 
-`HTTPMiddleware` reports a panic, then re-panics so the service's own recovery still runs. Put that recovery outside this middleware if the response should be a normal 500.
+`HTTPMiddleware` reports a panic, then re-panics so the service's own recovery still runs. Put that recovery outside this middleware if the response should be a normal 500. Panic events include `response.status` 500, unless the handler already wrote an error status. Responses that finish with status 400 through 599 are reported with that status in `response.status`. Successful responses are not reported.
 
 ```go
 handler := client.HTTPMiddleware(app)
@@ -95,7 +99,15 @@ r := gin.Default()
 r.Use(BugTrack(client))
 ```
 
-An error returned with `c.Error` or `c.JSON` is not a panic. Report that error with `Capture`.
+An error returned with `c.Error` or `c.JSON` is not a panic. Report that error with `Capture`, and pass `bugtrack.WithResponseStatus` when the status is known.
+
+To record error responses from Gin, wrap the Gin engine with `HTTPMiddleware`:
+
+```go
+http.ListenAndServe(":8080", client.HTTPMiddleware(r))
+```
+
+The wrapper sees the status written by Gin, including 403 and 500 responses that do not panic.
 
 ## What is sent
 

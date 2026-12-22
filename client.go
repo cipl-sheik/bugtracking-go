@@ -173,6 +173,16 @@ func WithUser(user map[string]any) EventOption {
 	}
 }
 
+// WithResponseStatus attaches the HTTP status returned by the application, such as 403 or 500.
+func WithResponseStatus(status int) EventOption {
+	return func(m *eventMeta) {
+		if status < 100 || status > 599 {
+			return
+		}
+		m.response = map[string]any{"status": status}
+	}
+}
+
 // WithRequest attaches a request map. Prefer RequestFields, which strips secrets.
 func WithRequest(req map[string]any) EventOption {
 	return func(m *eventMeta) {
@@ -308,6 +318,7 @@ func (c *Client) buildEvent(typ, msg, level string, frames []frame, opts []Event
 		Exception:   ex,
 		Stacktrace:  frames,
 		Request:     meta.request,
+		Response:    meta.response,
 		User:        meta.user,
 		Runtime: map[string]string{
 			"name":    "go",
