@@ -19,19 +19,19 @@ replace (
 )
 
 require (
-	github.com/cipl-sheik/bugtracking-go v1.0.0-beta.2
-	github.com/cipl-sheik/bugtracking-go/echo v1.0.0-beta.2
-	github.com/cipl-sheik/bugtracking-go/fasthttp v1.0.0-beta.2
-	github.com/cipl-sheik/bugtracking-go/fiber v1.0.0-beta.2
-	github.com/cipl-sheik/bugtracking-go/fiberv3 v1.0.0-beta.2
-	github.com/cipl-sheik/bugtracking-go/gin v1.0.0-beta.2
-	github.com/cipl-sheik/bugtracking-go/grpc v1.0.0-beta.2
-	github.com/cipl-sheik/bugtracking-go/iris v1.0.0-beta.2
-	github.com/cipl-sheik/bugtracking-go/logrus v1.0.0-beta.2
-	github.com/cipl-sheik/bugtracking-go/negroni v1.0.0-beta.2
-	github.com/cipl-sheik/bugtracking-go/otel v1.0.0-beta.2
-	github.com/cipl-sheik/bugtracking-go/slog v1.0.0-beta.2
-	github.com/cipl-sheik/bugtracking-go/zap v1.0.0-beta.2
+	github.com/cipl-sheik/bugtracking-go v0.1.2
+	github.com/cipl-sheik/bugtracking-go/echo v0.1.2
+	github.com/cipl-sheik/bugtracking-go/fasthttp v0.1.2
+	github.com/cipl-sheik/bugtracking-go/fiber v0.1.2
+	github.com/cipl-sheik/bugtracking-go/fiberv3 v0.1.2
+	github.com/cipl-sheik/bugtracking-go/gin v0.1.2
+	github.com/cipl-sheik/bugtracking-go/grpc v0.1.2
+	github.com/cipl-sheik/bugtracking-go/iris v0.1.2
+	github.com/cipl-sheik/bugtracking-go/logrus v0.1.2
+	github.com/cipl-sheik/bugtracking-go/negroni v0.1.2
+	github.com/cipl-sheik/bugtracking-go/otel v0.1.2
+	github.com/cipl-sheik/bugtracking-go/slog v0.1.2
+	github.com/cipl-sheik/bugtracking-go/zap v0.1.2
 	github.com/gin-gonic/gin v1.9.1
 	github.com/gofiber/fiber/v2 v2.52.14
 	github.com/gofiber/fiber/v3 v3.3.0
