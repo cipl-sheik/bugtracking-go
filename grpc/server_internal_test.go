@@ -3,8 +3,8 @@ package bugtrackgrpc
 import (
 	"testing"
 
-	"github.com/cipl-sheik/bugtrack-go"
-	"github.com/cipl-sheik/bugtrack-go/internal/testutils"
+	"github.com/cipl-sheik/bugtracking-go"
+	"github.com/cipl-sheik/bugtracking-go/internal/testutils"
 	"github.com/google/go-cmp/cmp"
 	"google.golang.org/grpc/metadata"
 )

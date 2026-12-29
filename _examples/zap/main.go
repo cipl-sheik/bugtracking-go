@@ -5,8 +5,8 @@ import (
 	"errors"
 	"time"
 
-	"github.com/cipl-sheik/bugtrack-go"
-	bugtrackzap "github.com/cipl-sheik/bugtrack-go/zap"
+	"github.com/cipl-sheik/bugtracking-go"
+	bugtrackzap "github.com/cipl-sheik/bugtracking-go/zap"
 	"go.uber.org/zap"
 	"go.uber.org/zap/zapcore"
 )

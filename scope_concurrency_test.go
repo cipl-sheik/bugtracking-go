@@ -7,9 +7,9 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/cipl-sheik/bugtrack-go"
-	"github.com/cipl-sheik/bugtrack-go/attribute"
-	"github.com/cipl-sheik/bugtrack-go/internal/bugtracktest"
+	"github.com/cipl-sheik/bugtracking-go"
+	"github.com/cipl-sheik/bugtracking-go/attribute"
+	"github.com/cipl-sheik/bugtracking-go/internal/bugtracktest"
 	"github.com/stretchr/testify/require"
 )
 

@@ -848,7 +848,7 @@ func TestSpanSetContextOverrides(t *testing.T) {
 
 // This test checks that there are no concurrent reads/writes to
 // substructures in scope.contexts.
-// See https://github.com/cipl-sheik/bugtrack-go/issues/570 for more details.
+// See https://github.com/cipl-sheik/bugtracking-go/issues/570 for more details.
 func TestConcurrentContextAccess(_ *testing.T) {
 	ctx := NewTestContext(ClientOptions{
 		TracesSampleRate: new(1.0),
@@ -931,7 +931,7 @@ func TestAdjustingTransactionSourceBeforeSending(t *testing.T) {
 	}
 }
 
-// This is a regression test for https://github.com/cipl-sheik/bugtrack-go/issues/587
+// This is a regression test for https://github.com/cipl-sheik/bugtracking-go/issues/587
 // Without the "spans can be finished only once" fix, this test will fail
 // when run with race detection ("-race").
 func TestSpanFinishConcurrentlySendsOnce(t *testing.T) {

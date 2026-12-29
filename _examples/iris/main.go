@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"net/http"
 
-	"github.com/cipl-sheik/bugtrack-go"
-	bugtrackiris "github.com/cipl-sheik/bugtrack-go/iris"
+	"github.com/cipl-sheik/bugtracking-go"
+	bugtrackiris "github.com/cipl-sheik/bugtracking-go/iris"
 	"github.com/kataras/iris/v12"
 )
 

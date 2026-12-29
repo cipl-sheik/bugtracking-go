@@ -12,10 +12,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/cipl-sheik/bugtrack-go/attribute"
-	"github.com/cipl-sheik/bugtrack-go/internal/debuglog"
-	"github.com/cipl-sheik/bugtrack-go/internal/ratelimit"
-	"github.com/cipl-sheik/bugtrack-go/protocol"
+	"github.com/cipl-sheik/bugtracking-go/attribute"
+	"github.com/cipl-sheik/bugtracking-go/internal/debuglog"
+	"github.com/cipl-sheik/bugtracking-go/internal/ratelimit"
+	"github.com/cipl-sheik/bugtracking-go/protocol"
 )
 
 const transactionType = "transaction"

@@ -10,7 +10,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/cipl-sheik/bugtrack-go/internal/testutils"
+	"github.com/cipl-sheik/bugtracking-go/internal/testutils"
 	"github.com/google/go-cmp/cmp"
 )
 

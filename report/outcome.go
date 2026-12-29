@@ -1,7 +1,7 @@
 package report
 
 import (
-	"github.com/cipl-sheik/bugtrack-go/protocol"
+	"github.com/cipl-sheik/bugtracking-go/protocol"
 )
 
 // DiscardedEvent is the quantity of a category discarded for a reason.

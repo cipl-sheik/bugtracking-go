@@ -4,11 +4,11 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/cipl-sheik/bugtrack-go"
-	"github.com/cipl-sheik/bugtrack-go/internal/httpserver"
-	"github.com/cipl-sheik/bugtrack-go/internal/httputils"
-	"github.com/cipl-sheik/bugtrack-go/internal/traceutils"
-	"github.com/cipl-sheik/bugtrack-go/internal/util"
+	"github.com/cipl-sheik/bugtracking-go"
+	"github.com/cipl-sheik/bugtracking-go/internal/httpserver"
+	"github.com/cipl-sheik/bugtracking-go/internal/httputils"
+	"github.com/cipl-sheik/bugtracking-go/internal/traceutils"
+	"github.com/cipl-sheik/bugtracking-go/internal/util"
 	"github.com/urfave/negroni/v3"
 )
 

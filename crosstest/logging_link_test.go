@@ -5,10 +5,10 @@ import (
 	"log/slog"
 	"testing"
 
-	"github.com/cipl-sheik/bugtrack-go/internal/bugtracktest"
-	bugtracklogrus "github.com/cipl-sheik/bugtrack-go/logrus"
-	bugtrackslog "github.com/cipl-sheik/bugtrack-go/slog"
-	bugtrackzap "github.com/cipl-sheik/bugtrack-go/zap"
+	"github.com/cipl-sheik/bugtracking-go/internal/bugtracktest"
+	bugtracklogrus "github.com/cipl-sheik/bugtracking-go/logrus"
+	bugtrackslog "github.com/cipl-sheik/bugtracking-go/slog"
+	bugtrackzap "github.com/cipl-sheik/bugtracking-go/zap"
 	"github.com/sirupsen/logrus"
 	"go.uber.org/zap"
 )

@@ -8,8 +8,8 @@ import (
 	"time"
 
 	"github.com/buger/jsonparser"
-	bugtrack "github.com/cipl-sheik/bugtrack-go"
-	"github.com/cipl-sheik/bugtrack-go/internal/util"
+	bugtrack "github.com/cipl-sheik/bugtracking-go"
+	"github.com/cipl-sheik/bugtracking-go/internal/util"
 	"github.com/rs/zerolog"
 )
 

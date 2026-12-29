@@ -1,4 +1,4 @@
-module github.com/cipl-sheik/bugtrack-go
+module github.com/cipl-sheik/bugtracking-go
 
 go 1.26.0
 

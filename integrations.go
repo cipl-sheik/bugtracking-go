@@ -11,7 +11,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/cipl-sheik/bugtrack-go/internal/debuglog"
+	"github.com/cipl-sheik/bugtracking-go/internal/debuglog"
 )
 
 // ================================

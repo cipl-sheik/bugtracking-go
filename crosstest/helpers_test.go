@@ -8,9 +8,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/cipl-sheik/bugtrack-go"
-	"github.com/cipl-sheik/bugtrack-go/internal/bugtracktest"
-	bugtrackotel "github.com/cipl-sheik/bugtrack-go/otel"
+	"github.com/cipl-sheik/bugtracking-go"
+	"github.com/cipl-sheik/bugtracking-go/internal/bugtracktest"
+	bugtrackotel "github.com/cipl-sheik/bugtracking-go/otel"
 	"github.com/google/go-cmp/cmp"
 	"go.opentelemetry.io/otel/trace"
 )

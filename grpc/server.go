@@ -8,8 +8,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/cipl-sheik/bugtrack-go"
-	"github.com/cipl-sheik/bugtrack-go/internal/util"
+	"github.com/cipl-sheik/bugtracking-go"
+	"github.com/cipl-sheik/bugtracking-go/internal/util"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/metadata"

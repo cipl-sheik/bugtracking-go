@@ -24,8 +24,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/cipl-sheik/bugtrack-go"
-	bugtrackhttp "github.com/cipl-sheik/bugtrack-go/http"
+	"github.com/cipl-sheik/bugtracking-go"
+	bugtrackhttp "github.com/cipl-sheik/bugtracking-go/http"
 )
 
 var addr = flag.String("addr", "127.0.0.1:3000", "bind address")

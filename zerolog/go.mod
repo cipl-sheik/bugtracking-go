@@ -1,12 +1,12 @@
-module github.com/cipl-sheik/bugtrack-go/zerolog
+module github.com/cipl-sheik/bugtracking-go/zerolog
 
 go 1.26.0
 
-replace github.com/cipl-sheik/bugtrack-go => ../
+replace github.com/cipl-sheik/bugtracking-go => ../
 
 require (
 	github.com/buger/jsonparser v1.1.2
-	github.com/cipl-sheik/bugtrack-go v1.0.0-beta.2
+	github.com/cipl-sheik/bugtracking-go v1.0.0-beta.2
 	github.com/rs/zerolog v1.33.0
 	github.com/stretchr/testify v1.12.1
 )

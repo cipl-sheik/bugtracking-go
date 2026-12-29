@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/cipl-sheik/bugtrack-go/attribute"
-	"github.com/cipl-sheik/bugtrack-go/internal/httputils"
+	"github.com/cipl-sheik/bugtracking-go/attribute"
+	"github.com/cipl-sheik/bugtracking-go/internal/httputils"
 	"github.com/google/go-cmp/cmp"
 	"github.com/google/go-cmp/cmp/cmpopts"
 	"github.com/stretchr/testify/require"

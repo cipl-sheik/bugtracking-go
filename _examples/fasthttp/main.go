@@ -4,8 +4,8 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/cipl-sheik/bugtrack-go"
-	bugtrackfasthttp "github.com/cipl-sheik/bugtrack-go/fasthttp"
+	"github.com/cipl-sheik/bugtracking-go"
+	bugtrackfasthttp "github.com/cipl-sheik/bugtracking-go/fasthttp"
 	"github.com/valyala/fasthttp"
 )
 

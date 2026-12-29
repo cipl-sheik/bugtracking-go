@@ -20,7 +20,7 @@ import (
 	"os"
 	"time"
 
-	"github.com/cipl-sheik/bugtrack-go"
+	"github.com/cipl-sheik/bugtracking-go"
 )
 
 // release is the release of this program that will be reported to BugTrack.

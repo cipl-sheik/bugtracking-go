@@ -1,11 +1,11 @@
-module github.com/cipl-sheik/bugtrack-go/logrus
+module github.com/cipl-sheik/bugtracking-go/logrus
 
 go 1.26.0
 
-replace github.com/cipl-sheik/bugtrack-go => ../
+replace github.com/cipl-sheik/bugtracking-go => ../
 
 require (
-	github.com/cipl-sheik/bugtrack-go v1.0.0-beta.2
+	github.com/cipl-sheik/bugtracking-go v1.0.0-beta.2
 	github.com/google/go-cmp v0.7.0
 	github.com/sirupsen/logrus v1.9.3
 	github.com/stretchr/testify v1.12.1

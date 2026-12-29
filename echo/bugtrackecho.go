@@ -6,10 +6,10 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/cipl-sheik/bugtrack-go"
-	"github.com/cipl-sheik/bugtrack-go/internal/debuglog"
-	"github.com/cipl-sheik/bugtrack-go/internal/httpserver"
-	"github.com/cipl-sheik/bugtrack-go/internal/util"
+	"github.com/cipl-sheik/bugtracking-go"
+	"github.com/cipl-sheik/bugtracking-go/internal/debuglog"
+	"github.com/cipl-sheik/bugtracking-go/internal/httpserver"
+	"github.com/cipl-sheik/bugtracking-go/internal/util"
 	"github.com/labstack/echo/v5"
 )
 

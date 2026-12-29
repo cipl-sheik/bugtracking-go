@@ -1,7 +1,7 @@
 package telemetry
 
 import (
-	"github.com/cipl-sheik/bugtrack-go/internal/ratelimit"
+	"github.com/cipl-sheik/bugtracking-go/internal/ratelimit"
 )
 
 // Buffer defines the common interface for all buffer implementations.

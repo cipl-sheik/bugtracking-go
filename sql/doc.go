@@ -7,8 +7,8 @@
 //
 //	import (
 //	    _ "modernc.org/sqlite"
-//	    "github.com/cipl-sheik/bugtrack-go"
-//	    bugtracksql "github.com/cipl-sheik/bugtrack-go/sql"
+//	    "github.com/cipl-sheik/bugtracking-go"
+//	    bugtracksql "github.com/cipl-sheik/bugtracking-go/sql"
 //	)
 //
 //	db, err := bugtracksql.Open("sqlite", ":memory:",

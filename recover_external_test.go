@@ -5,7 +5,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/cipl-sheik/bugtrack-go"
+	"github.com/cipl-sheik/bugtracking-go"
 	pkgErrors "github.com/pkg/errors"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"

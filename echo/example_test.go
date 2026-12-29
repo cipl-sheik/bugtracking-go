@@ -4,8 +4,8 @@ import (
 	"context"
 	"net/http"
 
-	"github.com/cipl-sheik/bugtrack-go"
-	bugtrackecho "github.com/cipl-sheik/bugtrack-go/echo"
+	"github.com/cipl-sheik/bugtracking-go"
+	bugtrackecho "github.com/cipl-sheik/bugtracking-go/echo"
 	"github.com/labstack/echo/v5"
 )
 

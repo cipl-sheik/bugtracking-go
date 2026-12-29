@@ -212,7 +212,7 @@ func TestExtractModules(t *testing.T) {
 				},
 				Deps: []*debug.Module{
 					{
-						Path:    "github.com/cipl-sheik/bugtrack-go",
+						Path:    "github.com/cipl-sheik/bugtracking-go",
 						Version: "v0.5.1",
 					},
 					{
@@ -223,7 +223,7 @@ func TestExtractModules(t *testing.T) {
 			},
 			want: map[string]string{
 				"my/module":                      "(devel)",
-				"github.com/cipl-sheik/bugtrack-go": "v0.5.1",
+				"github.com/cipl-sheik/bugtracking-go": "v0.5.1",
 				"github.com/gin-gonic/gin":       "v1.4.0",
 			},
 		},
@@ -236,7 +236,7 @@ func TestExtractModules(t *testing.T) {
 				},
 				Deps: []*debug.Module{
 					{
-						Path:    "github.com/cipl-sheik/bugtrack-go",
+						Path:    "github.com/cipl-sheik/bugtracking-go",
 						Version: "v0.5.1",
 						Replace: &debug.Module{
 							Path: "pkg/bugtrack",
@@ -246,7 +246,7 @@ func TestExtractModules(t *testing.T) {
 			},
 			want: map[string]string{
 				"my/module":                      "(devel)",
-				"github.com/cipl-sheik/bugtrack-go": "v0.5.1 => pkg/bugtrack",
+				"github.com/cipl-sheik/bugtracking-go": "v0.5.1 => pkg/bugtrack",
 			},
 		},
 		{

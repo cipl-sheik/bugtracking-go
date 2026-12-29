@@ -3,7 +3,7 @@ package bugtrackzap
 import (
 	"context"
 
-	"github.com/cipl-sheik/bugtrack-go"
+	"github.com/cipl-sheik/bugtracking-go"
 )
 
 // mockLogEntry implements [bugtrack.LogEntry] for use in tests.

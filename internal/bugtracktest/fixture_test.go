@@ -4,7 +4,7 @@ import (
 	"context"
 	"testing"
 
-	"github.com/cipl-sheik/bugtrack-go"
+	"github.com/cipl-sheik/bugtracking-go"
 	"github.com/google/go-cmp/cmp"
 	"github.com/google/go-cmp/cmp/cmpopts"
 	"github.com/stretchr/testify/assert"

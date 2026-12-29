@@ -11,7 +11,7 @@
 # Official BugTrack Zerolog Writer for BugTrack-Go SDK
 
 **Go.dev Documentation:** https://pkg.go.dev/github.com/bugtrack/bugtrackzerolog  
-**Example Usage:** https://github.com/cipl-sheik/bugtrack-go/tree/master/_examples/zerolog
+**Example Usage:** https://github.com/cipl-sheik/bugtracking-go/tree/master/_examples/zerolog
 
 ## Overview
 
@@ -20,7 +20,7 @@ This package provides a writer for the [Zerolog](https://github.com/rs/zerolog) 
 ## Installation
 
 ```sh
-go get github.com/cipl-sheik/bugtrack-go/zerolog
+go get github.com/cipl-sheik/bugtracking-go/zerolog
 ```
 
 ## Usage
@@ -33,8 +33,8 @@ import (
 	"time"
 
 	"github.com/rs/zerolog"
-	"github.com/cipl-sheik/bugtrack-go"
-	bugtrackzerolog "github.com/cipl-sheik/bugtrack-go/zerolog"
+	"github.com/cipl-sheik/bugtracking-go"
+	bugtrackzerolog "github.com/cipl-sheik/bugtracking-go/zerolog"
 )
 
 func main() {

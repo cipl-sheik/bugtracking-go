@@ -12,10 +12,10 @@ import (
 	"github.com/gofiber/fiber/v2"
 	"github.com/gofiber/fiber/v2/utils"
 
-	"github.com/cipl-sheik/bugtrack-go"
-	"github.com/cipl-sheik/bugtrack-go/internal/debuglog"
-	"github.com/cipl-sheik/bugtrack-go/internal/httpserver"
-	"github.com/cipl-sheik/bugtrack-go/internal/util"
+	"github.com/cipl-sheik/bugtracking-go"
+	"github.com/cipl-sheik/bugtracking-go/internal/debuglog"
+	"github.com/cipl-sheik/bugtracking-go/internal/httpserver"
+	"github.com/cipl-sheik/bugtracking-go/internal/util"
 )
 
 const (
@@ -117,7 +117,7 @@ func (h *handler) handle(ctx *fiber.Ctx) (err error) {
 	defer func() {
 		// Fiber v2 does not expose whether ctx.Route() originates from a middleware. We keep the
 		// URL-based name (opposite to v3) because middlewares that short-circuits the handler chain can
-		// otherwise replace the ctx.Route(). See https://github.com/cipl-sheik/bugtrack-go/issues/1361.
+		// otherwise replace the ctx.Route(). See https://github.com/cipl-sheik/bugtracking-go/issues/1361.
 		if repanicked {
 			// Code outside this middleware decides the response, if there is one.
 			if created {

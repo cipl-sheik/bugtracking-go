@@ -5,7 +5,7 @@ import (
 	"sync"
 	"sync/atomic"
 
-	"github.com/cipl-sheik/bugtrack-go/protocol"
+	"github.com/cipl-sheik/bugtracking-go/protocol"
 )
 
 type MockTelemetryTransport struct {

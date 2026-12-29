@@ -4,9 +4,9 @@ import (
 	"fmt"
 	"net/http"
 
-	bugtracknegroni "github.com/cipl-sheik/bugtrack-go/negroni"
+	bugtracknegroni "github.com/cipl-sheik/bugtracking-go/negroni"
 
-	"github.com/cipl-sheik/bugtrack-go"
+	"github.com/cipl-sheik/bugtracking-go"
 	"github.com/urfave/negroni/v3"
 )
 

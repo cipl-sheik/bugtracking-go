@@ -9,11 +9,11 @@
 
 # Official BugTrack SDK for Go
 
-[![Build Status](https://github.com/cipl-sheik/bugtrack-go/actions/workflows/test.yml/badge.svg)](https://github.com/cipl-sheik/bugtrack-go/actions/workflows/test.yml)
-[![Go Report Card](https://goreportcard.com/badge/github.com/cipl-sheik/bugtrack-go)](https://goreportcard.com/report/github.com/cipl-sheik/bugtrack-go)
+[![Build Status](https://github.com/cipl-sheik/bugtracking-go/actions/workflows/test.yml/badge.svg)](https://github.com/cipl-sheik/bugtracking-go/actions/workflows/test.yml)
+[![Go Report Card](https://goreportcard.com/badge/github.com/cipl-sheik/bugtracking-go)](https://goreportcard.com/report/github.com/cipl-sheik/bugtracking-go)
 [![Discord](https://img.shields.io/discord/621778831602221064)](https://discord.gg/Ww9hbqr)
 [![X Follow](https://img.shields.io/twitter/follow/bugtrack?label=bugtrack&style=social)](https://x.com/intent/follow?screen_name=bugtrack)
-[![go.dev](https://img.shields.io/badge/go.dev-pkg-007d9c.svg?style=flat)](https://pkg.go.dev/github.com/cipl-sheik/bugtrack-go)
+[![go.dev](https://img.shields.io/badge/go.dev-pkg-007d9c.svg?style=flat)](https://pkg.go.dev/github.com/cipl-sheik/bugtracking-go)
 
 `bugtrack-go` provides a BugTrack client implementation for the Go programming
 language. This is the next generation of the Go SDK for [BugTrack](https://bugtrack.local/),
@@ -39,15 +39,15 @@ though support for this configuration is best-effort.
 `bugtrack-go` can be installed like any other Go library through `go get`:
 
 ```console
-$ go get github.com/cipl-sheik/bugtrack-go@latest
+$ go get github.com/cipl-sheik/bugtracking-go@latest
 ```
 
-Check out the [list of released versions](https://github.com/cipl-sheik/bugtrack-go/releases).
+Check out the [list of released versions](https://github.com/cipl-sheik/bugtracking-go/releases).
 
 ## Configuration
 
 To use `bugtrack-go`, you’ll need to import the `bugtrack-go` package and initialize
-it with your DSN and other [options](https://pkg.go.dev/github.com/cipl-sheik/bugtrack-go#ClientOptions).
+it with your DSN and other [options](https://pkg.go.dev/github.com/cipl-sheik/bugtracking-go#ClientOptions).
 
 If not specified in the SDK initialization, the
 [DSN](https://docs.bugtrack.local/product/bugtrack-basics/dsn-explainer/),
@@ -66,7 +66,7 @@ To get started, have a look at one of our [examples](_examples/):
 - [Basic error instrumentation](_examples/basic/main.go)
 - [Error and tracing for HTTP servers](_examples/http/main.go)
 
-We also provide a [complete API reference](https://pkg.go.dev/github.com/cipl-sheik/bugtrack-go).
+We also provide a [complete API reference](https://pkg.go.dev/github.com/cipl-sheik/bugtracking-go).
 
 For more detailed information about how to get the most out of `bugtrack-go`,
 check out the official documentation:
@@ -86,11 +86,11 @@ check out the official documentation:
 
 ## Resources
 
-- [Bug Tracker](https://github.com/cipl-sheik/bugtrack-go/issues)
-- [GitHub Project](https://github.com/cipl-sheik/bugtrack-go)
-- [![go.dev](https://img.shields.io/badge/go.dev-pkg-007d9c.svg?style=flat)](https://pkg.go.dev/github.com/cipl-sheik/bugtrack-go)
+- [Bug Tracker](https://github.com/cipl-sheik/bugtracking-go/issues)
+- [GitHub Project](https://github.com/cipl-sheik/bugtracking-go)
+- [![go.dev](https://img.shields.io/badge/go.dev-pkg-007d9c.svg?style=flat)](https://pkg.go.dev/github.com/cipl-sheik/bugtracking-go)
 - [![Documentation](https://img.shields.io/badge/documentation-bugtrack.local-green.svg)](https://docs.bugtrack.local/platforms/go/)
-- [![Discussions](https://img.shields.io/github/discussions/cipl-sheik/bugtrack-go.svg)](https://github.com/cipl-sheik/bugtrack-go/discussions)
+- [![Discussions](https://img.shields.io/github/discussions/cipl-sheik/bugtracking-go.svg)](https://github.com/cipl-sheik/bugtracking-go/discussions)
 - [![Discord](https://img.shields.io/discord/621778831602221064)](https://discord.gg/Ww9hbqr)
 - [![Stack Overflow](https://img.shields.io/badge/stack%20overflow-bugtrack-green.svg)](http://stackoverflow.com/questions/tagged/bugtrack)
 - [![Twitter Follow](https://img.shields.io/twitter/follow/bugtrack?label=bugtrack&style=social)](https://twitter.com/intent/follow?screen_name=bugtrack)

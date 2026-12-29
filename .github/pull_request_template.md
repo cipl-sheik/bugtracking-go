@@ -28,5 +28,5 @@ For more details: [custom changelog entries](https://bugtrack.github.io/craft/co
 
 - Add GH Issue ID _&_ Linear ID
 - PR title should use [conventional commit](https://develop.bugtrack.local/engineering-practices/commit-messages/#type) style (`feat:`, `fix:`, `ref:`, `meta:`)
-- For external contributors: [CONTRIBUTING.md](https://github.com/cipl-sheik/bugtrack-go/blob/master/CONTRIBUTING.md), [BugTrack SDK development docs](https://develop.bugtrack.local/sdk/), [Discord community](https://discord.gg/Ww9hbqr)
+- For external contributors: [CONTRIBUTING.md](https://github.com/cipl-sheik/bugtracking-go/blob/master/CONTRIBUTING.md), [BugTrack SDK development docs](https://develop.bugtrack.local/sdk/), [Discord community](https://discord.gg/Ww9hbqr)
 </details>

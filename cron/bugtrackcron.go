@@ -10,8 +10,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/cipl-sheik/bugtrack-go"
-	"github.com/cipl-sheik/bugtrack-go/internal/debuglog"
+	"github.com/cipl-sheik/bugtracking-go"
+	"github.com/cipl-sheik/bugtracking-go/internal/debuglog"
 	"github.com/robfig/cron/v3"
 )
 

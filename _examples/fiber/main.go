@@ -3,8 +3,8 @@ package main
 import (
 	"fmt"
 
-	"github.com/cipl-sheik/bugtrack-go"
-	bugtrackfiber "github.com/cipl-sheik/bugtrack-go/fiber"
+	"github.com/cipl-sheik/bugtracking-go"
+	bugtrackfiber "github.com/cipl-sheik/bugtracking-go/fiber"
 	"github.com/gofiber/fiber/v2"
 )
 

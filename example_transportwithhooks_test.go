@@ -8,7 +8,7 @@ import (
 	"os"
 	"time"
 
-	"github.com/cipl-sheik/bugtrack-go"
+	"github.com/cipl-sheik/bugtracking-go"
 )
 
 // TransportWithHooks is an http.RoundTripper that wraps an existing

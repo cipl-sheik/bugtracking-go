@@ -1,11 +1,11 @@
-module github.com/cipl-sheik/bugtrack-go/fiber
+module github.com/cipl-sheik/bugtracking-go/fiber
 
 go 1.26.0
 
-replace github.com/cipl-sheik/bugtrack-go => ../
+replace github.com/cipl-sheik/bugtracking-go => ../
 
 require (
-	github.com/cipl-sheik/bugtrack-go v1.0.0-beta.2
+	github.com/cipl-sheik/bugtracking-go v1.0.0-beta.2
 	github.com/gofiber/fiber/v2 v2.52.14
 	github.com/google/go-cmp v0.7.0
 )

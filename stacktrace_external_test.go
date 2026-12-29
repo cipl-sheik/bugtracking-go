@@ -13,7 +13,7 @@ import (
 	"github.com/google/go-cmp/cmp"
 	"github.com/google/go-cmp/cmp/cmpopts"
 
-	"github.com/cipl-sheik/bugtrack-go"
+	"github.com/cipl-sheik/bugtracking-go"
 )
 
 func f1() *bugtrack.Stacktrace {
@@ -60,7 +60,7 @@ func TestNewStacktrace(t *testing.T) {
 			Frames: []bugtrack.Frame{
 				{
 					Function: "f1",
-					Module:   "github.com/cipl-sheik/bugtrack-go_test",
+					Module:   "github.com/cipl-sheik/bugtracking-go_test",
 					Lineno:   20,
 					InApp:    true,
 				},
@@ -70,13 +70,13 @@ func TestNewStacktrace(t *testing.T) {
 			Frames: []bugtrack.Frame{
 				{
 					Function: "f2",
-					Module:   "github.com/cipl-sheik/bugtrack-go_test",
+					Module:   "github.com/cipl-sheik/bugtracking-go_test",
 					Lineno:   24,
 					InApp:    true,
 				},
 				{
 					Function: "f1",
-					Module:   "github.com/cipl-sheik/bugtrack-go_test",
+					Module:   "github.com/cipl-sheik/bugtracking-go_test",
 					Lineno:   20,
 					InApp:    true,
 				},
@@ -91,7 +91,7 @@ func TestNewStacktrace(t *testing.T) {
 			Frames: []bugtrack.Frame{
 				{
 					Function: "f3",
-					Module:   "github.com/cipl-sheik/bugtrack-go_test",
+					Module:   "github.com/cipl-sheik/bugtracking-go_test",
 					Lineno:   27,
 					InApp:    true,
 				},
@@ -119,13 +119,13 @@ func TestExtractStacktrace(t *testing.T) {
 			Frames: []bugtrack.Frame{
 				{
 					Function: "RedPkgErrorsRanger",
-					Module:   "github.com/cipl-sheik/bugtrack-go_test",
+					Module:   "github.com/cipl-sheik/bugtracking-go_test",
 					Lineno:   31,
 					InApp:    true,
 				},
 				{
 					Function: "BluePkgErrorsRanger",
-					Module:   "github.com/cipl-sheik/bugtrack-go_test",
+					Module:   "github.com/cipl-sheik/bugtracking-go_test",
 					Lineno:   35,
 					InApp:    true,
 				},
@@ -136,13 +136,13 @@ func TestExtractStacktrace(t *testing.T) {
 			Frames: []bugtrack.Frame{
 				{
 					Function: "RedPingcapErrorsRanger",
-					Module:   "github.com/cipl-sheik/bugtrack-go_test",
+					Module:   "github.com/cipl-sheik/bugtracking-go_test",
 					Lineno:   39,
 					InApp:    true,
 				},
 				{
 					Function: "BluePingcapErrorsRanger",
-					Module:   "github.com/cipl-sheik/bugtrack-go_test",
+					Module:   "github.com/cipl-sheik/bugtracking-go_test",
 					Lineno:   43,
 					InApp:    true,
 				},
@@ -153,13 +153,13 @@ func TestExtractStacktrace(t *testing.T) {
 			Frames: []bugtrack.Frame{
 				{
 					Function: "RedGoErrorsRanger",
-					Module:   "github.com/cipl-sheik/bugtrack-go_test",
+					Module:   "github.com/cipl-sheik/bugtracking-go_test",
 					Lineno:   47,
 					InApp:    true,
 				},
 				{
 					Function: "BlueGoErrorsRanger",
-					Module:   "github.com/cipl-sheik/bugtrack-go_test",
+					Module:   "github.com/cipl-sheik/bugtracking-go_test",
 					Lineno:   51,
 					InApp:    true,
 				},
@@ -173,13 +173,13 @@ func TestExtractStacktrace(t *testing.T) {
 			Frames: []bugtrack.Frame{
 				{
 					Function: "RedRuntimeFramesRanger",
-					Module:   "github.com/cipl-sheik/bugtrack-go_test",
+					Module:   "github.com/cipl-sheik/bugtracking-go_test",
 					Lineno:   358,
 					InApp:    true,
 				},
 				{
 					Function: "BlueRuntimeFramesRanger",
-					Module:   "github.com/cipl-sheik/bugtrack-go_test",
+					Module:   "github.com/cipl-sheik/bugtracking-go_test",
 					Lineno:   362,
 					InApp:    true,
 				},
@@ -191,13 +191,13 @@ func TestExtractStacktrace(t *testing.T) {
 			Frames: []bugtrack.Frame{
 				{
 					Function: "RedRuntimeFramesRanger",
-					Module:   "github.com/cipl-sheik/bugtrack-go_test",
+					Module:   "github.com/cipl-sheik/bugtracking-go_test",
 					Lineno:   358,
 					InApp:    true,
 				},
 				{
 					Function: "BlueRuntimeFramesRanger",
-					Module:   "github.com/cipl-sheik/bugtrack-go_test",
+					Module:   "github.com/cipl-sheik/bugtracking-go_test",
 					Lineno:   362,
 					InApp:    true,
 				},
@@ -206,7 +206,7 @@ func TestExtractStacktrace(t *testing.T) {
 		// FIXME: The tests below are commented out to avoid introducing a
 		// dependency on golang.org/x/xerrors. We should enable them when we
 		// move tests with external dependencies to a separate module.
-		// See https://github.com/cipl-sheik/bugtrack-go/issues/238.
+		// See https://github.com/cipl-sheik/bugtracking-go/issues/238.
 		//
 		// https://golang.org/x/xerrors
 		// "xerrors.errorString": {
@@ -222,7 +222,7 @@ func TestExtractStacktrace(t *testing.T) {
 		// 		Frames: []bugtrack.Frame{
 		// 			{
 		// 				Function: "TestExtractStacktrace.func1",
-		// 				Module:   "github.com/cipl-sheik/bugtrack-go_test",
+		// 				Module:   "github.com/cipl-sheik/bugtracking-go_test",
 		// 				Lineno:   178,
 		// 				InApp:    true,
 		// 			},
@@ -242,7 +242,7 @@ func TestExtractStacktrace(t *testing.T) {
 		// 		Frames: []bugtrack.Frame{
 		// 			{
 		// 				Function: "TestExtractStacktrace.func2",
-		// 				Module:   "github.com/cipl-sheik/bugtrack-go_test",
+		// 				Module:   "github.com/cipl-sheik/bugtracking-go_test",
 		// 				Lineno:   198,
 		// 				InApp:    true,
 		// 			},
@@ -262,7 +262,7 @@ func TestExtractStacktrace(t *testing.T) {
 		// 		Frames: []bugtrack.Frame{
 		// 			{
 		// 				Function: "TestExtractStacktrace.func3",
-		// 				Module:   "github.com/cipl-sheik/bugtrack-go_test",
+		// 				Module:   "github.com/cipl-sheik/bugtracking-go_test",
 		// 				Lineno:   218,
 		// 				InApp:    true,
 		// 			},

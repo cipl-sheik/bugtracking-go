@@ -4,9 +4,9 @@ import (
 	"context"
 	"testing"
 
-	"github.com/cipl-sheik/bugtrack-go/internal/ratelimit"
-	"github.com/cipl-sheik/bugtrack-go/internal/testutils"
-	"github.com/cipl-sheik/bugtrack-go/protocol"
+	"github.com/cipl-sheik/bugtracking-go/internal/ratelimit"
+	"github.com/cipl-sheik/bugtracking-go/internal/testutils"
+	"github.com/cipl-sheik/bugtracking-go/protocol"
 )
 
 type bwItem struct{ id string }

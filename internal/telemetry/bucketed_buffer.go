@@ -5,8 +5,8 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/cipl-sheik/bugtrack-go/internal/ratelimit"
-	"github.com/cipl-sheik/bugtrack-go/report"
+	"github.com/cipl-sheik/bugtracking-go/internal/ratelimit"
+	"github.com/cipl-sheik/bugtracking-go/report"
 )
 
 const (

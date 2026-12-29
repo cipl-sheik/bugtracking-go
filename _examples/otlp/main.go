@@ -19,9 +19,9 @@ import (
 	"os"
 	"time"
 
-	"github.com/cipl-sheik/bugtrack-go"
-	bugtrackotel "github.com/cipl-sheik/bugtrack-go/otel"
-	bugtrackotlp "github.com/cipl-sheik/bugtrack-go/otel/otlp"
+	"github.com/cipl-sheik/bugtracking-go"
+	bugtrackotel "github.com/cipl-sheik/bugtracking-go/otel"
+	bugtrackotlp "github.com/cipl-sheik/bugtracking-go/otel/otlp"
 	"go.opentelemetry.io/otel"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 )

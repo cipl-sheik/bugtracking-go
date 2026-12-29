@@ -3,8 +3,8 @@ package telemetry
 import (
 	"context"
 
-	"github.com/cipl-sheik/bugtrack-go/internal/ratelimit"
-	"github.com/cipl-sheik/bugtrack-go/report"
+	"github.com/cipl-sheik/bugtracking-go/internal/ratelimit"
+	"github.com/cipl-sheik/bugtracking-go/report"
 )
 
 // DiscardCounts holds the client report quantity per data category for a dropped item, indexed like

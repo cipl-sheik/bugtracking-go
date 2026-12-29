@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"net/http"
 
-	"github.com/cipl-sheik/bugtrack-go"
-	bugtrackgin "github.com/cipl-sheik/bugtrack-go/gin"
+	"github.com/cipl-sheik/bugtracking-go"
+	bugtrackgin "github.com/cipl-sheik/bugtracking-go/gin"
 	"github.com/gin-gonic/gin"
 )
 

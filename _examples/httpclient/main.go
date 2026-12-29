@@ -6,8 +6,8 @@ import (
 	"io"
 	"net/http"
 
-	"github.com/cipl-sheik/bugtrack-go"
-	bugtrackhttpclient "github.com/cipl-sheik/bugtrack-go/httpclient"
+	"github.com/cipl-sheik/bugtracking-go"
+	bugtrackhttpclient "github.com/cipl-sheik/bugtracking-go/httpclient"
 )
 
 func main() {

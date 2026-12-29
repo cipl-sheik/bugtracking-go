@@ -10,15 +10,15 @@
 
 # Official BugTrack Integration for slog
 
-**Go.dev Documentation:** https://pkg.go.dev/github.com/cipl-sheik/bugtrack-go/slog
-**Example Usage:** https://github.com/cipl-sheik/bugtrack-go/tree/master/_examples/slog
+**Go.dev Documentation:** https://pkg.go.dev/github.com/cipl-sheik/bugtracking-go/slog
+**Example Usage:** https://github.com/cipl-sheik/bugtracking-go/tree/master/_examples/slog
 
 ---
 
 ## Installation
 
 ```sh
-go get github.com/cipl-sheik/bugtrack-go/slog
+go get github.com/cipl-sheik/bugtracking-go/slog
 
 ```
 
@@ -31,8 +31,8 @@ import (
 	"context"
 	"log/slog"
 
-	"github.com/cipl-sheik/bugtrack-go"
-	bugtrackslog "github.com/cipl-sheik/bugtrack-go/slog"
+	"github.com/cipl-sheik/bugtracking-go"
+	bugtrackslog "github.com/cipl-sheik/bugtracking-go/slog"
 )
 
 func main() {

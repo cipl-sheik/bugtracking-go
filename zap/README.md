@@ -5,7 +5,7 @@ This package provides a [zap](https://github.com/uber-go/zap) `Core` implementat
 ## Installation
 
 ```bash
-go get github.com/cipl-sheik/bugtrack-go/zap
+go get github.com/cipl-sheik/bugtracking-go/zap
 ```
 
 ## Usage
@@ -18,8 +18,8 @@ import (
     "errors"
     "time"
 
-    "github.com/cipl-sheik/bugtrack-go"
-    bugtrackzap "github.com/cipl-sheik/bugtrack-go/zap"
+    "github.com/cipl-sheik/bugtracking-go"
+    bugtrackzap "github.com/cipl-sheik/bugtracking-go/zap"
     "go.uber.org/zap"
     "go.uber.org/zap/zapcore"
 )
@@ -81,8 +81,8 @@ import (
     "os"
     "time"
 
-    "github.com/cipl-sheik/bugtrack-go"
-    bugtrackzap "github.com/cipl-sheik/bugtrack-go/zap"
+    "github.com/cipl-sheik/bugtracking-go"
+    bugtrackzap "github.com/cipl-sheik/bugtracking-go/zap"
     "go.uber.org/zap"
     "go.uber.org/zap/zapcore"
 )

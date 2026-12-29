@@ -4,7 +4,7 @@ import (
 	"database/sql/driver"
 	"sync/atomic"
 
-	"github.com/cipl-sheik/bugtrack-go"
+	"github.com/cipl-sheik/bugtracking-go"
 )
 
 // bugtrackTx wraps a driver.Tx. It also holds the current active span of

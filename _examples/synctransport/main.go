@@ -5,7 +5,7 @@ import (
 	"log"
 	"time"
 
-	"github.com/cipl-sheik/bugtrack-go"
+	"github.com/cipl-sheik/bugtracking-go"
 )
 
 func main() {

@@ -9,8 +9,8 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/cipl-sheik/bugtrack-go"
-	"github.com/cipl-sheik/bugtrack-go/internal/debuglog"
+	"github.com/cipl-sheik/bugtracking-go"
+	"github.com/cipl-sheik/bugtracking-go/internal/debuglog"
 	"go.uber.org/zap/zapcore"
 )
 

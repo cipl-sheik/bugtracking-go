@@ -6,9 +6,9 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/cipl-sheik/bugtrack-go"
-	"github.com/cipl-sheik/bugtrack-go/attribute"
-	bugtrackhttp "github.com/cipl-sheik/bugtrack-go/http"
+	"github.com/cipl-sheik/bugtracking-go"
+	"github.com/cipl-sheik/bugtracking-go/attribute"
+	bugtrackhttp "github.com/cipl-sheik/bugtracking-go/http"
 )
 
 var meter bugtrack.Meter

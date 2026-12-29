@@ -3,7 +3,7 @@ package traceutils
 import (
 	"testing"
 
-	"github.com/cipl-sheik/bugtrack-go/internal/testutils"
+	"github.com/cipl-sheik/bugtracking-go/internal/testutils"
 )
 
 func TestMergeBaggage(t *testing.T) {

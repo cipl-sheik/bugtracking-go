@@ -1,6 +1,6 @@
 package ratelimit
 
-import "github.com/cipl-sheik/bugtrack-go/protocol"
+import "github.com/cipl-sheik/bugtracking-go/protocol"
 
 // Category is the data category a rate limit applies to.
 type Category = protocol.DataCategory

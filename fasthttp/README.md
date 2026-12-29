@@ -10,14 +10,14 @@
 
 # Official BugTrack fasthttp Handler for BugTrack-go SDK
 
-**go.dev:** https://pkg.go.dev/github.com/cipl-sheik/bugtrack-go/fasthttp
+**go.dev:** https://pkg.go.dev/github.com/cipl-sheik/bugtracking-go/fasthttp
 
-**Example:** https://github.com/cipl-sheik/bugtrack-go/tree/master/_examples/fasthttp
+**Example:** https://github.com/cipl-sheik/bugtracking-go/tree/master/_examples/fasthttp
 
 ## Installation
 
 ```sh
-go get github.com/cipl-sheik/bugtrack-go/fasthttp
+go get github.com/cipl-sheik/bugtracking-go/fasthttp
 ```
 
 ```go
@@ -25,8 +25,8 @@ import (
 	"fmt"
 	"net/http"
 
-	"github.com/cipl-sheik/bugtrack-go"
-	bugtrackfasthttp "github.com/cipl-sheik/bugtrack-go/fasthttp"
+	"github.com/cipl-sheik/bugtracking-go"
+	bugtrackfasthttp "github.com/cipl-sheik/bugtracking-go/fasthttp"
 )
 
 // To initialize BugTrack's handler, you need to initialize BugTrack itself beforehand

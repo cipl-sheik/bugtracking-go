@@ -343,7 +343,7 @@ func shouldSkipFrame(module string) bool {
 	}
 
 	// Skip BugTrack internal frames, except for frames in _test packages (for testing).
-	if strings.HasPrefix(module, "github.com/cipl-sheik/bugtrack-go") &&
+	if strings.HasPrefix(module, "github.com/cipl-sheik/bugtracking-go") &&
 		!strings.HasSuffix(module, "_test") {
 		return true
 	}

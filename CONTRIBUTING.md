@@ -34,7 +34,7 @@ process:
    - Keep a PR to one change. Unrelated fixes and behavior changes go in a
      follow-up.
 
-[new-issue]: https://github.com/cipl-sheik/bugtrack-go/issues/new/choose
+[new-issue]: https://github.com/cipl-sheik/bugtracking-go/issues/new/choose
 [commit-guide]: https://develop.bugtrack.local/code-review/#commit-guidelines
 [pr-guide]: https://develop.bugtrack.local/code-review/#guidelines-for-submitters
 

@@ -7,9 +7,9 @@ import (
 
 	"strconv"
 
-	"github.com/cipl-sheik/bugtrack-go"
-	"github.com/cipl-sheik/bugtrack-go/internal/bugtracktest"
-	"github.com/cipl-sheik/bugtrack-go/internal/httpserver"
+	"github.com/cipl-sheik/bugtracking-go"
+	"github.com/cipl-sheik/bugtracking-go/internal/bugtracktest"
+	"github.com/cipl-sheik/bugtracking-go/internal/httpserver"
 	"github.com/google/go-cmp/cmp"
 	"github.com/google/go-cmp/cmp/cmpopts"
 )

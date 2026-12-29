@@ -5,12 +5,12 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/cipl-sheik/bugtrack-go"
-	bugtrackhttp "github.com/cipl-sheik/bugtrack-go/http"
+	"github.com/cipl-sheik/bugtracking-go"
+	bugtrackhttp "github.com/cipl-sheik/bugtracking-go/http"
 )
 
 // For a longer and executable example, see
-// https://github.com/cipl-sheik/bugtrack-go/tree/master/_examples/http.
+// https://github.com/cipl-sheik/bugtracking-go/tree/master/_examples/http.
 func Example() {
 	// Initialize the BugTrack SDK once in the main function.
 	// bugtrack.Init(...)

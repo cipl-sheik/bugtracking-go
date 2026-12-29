@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"log"
 
-	"github.com/cipl-sheik/bugtrack-go"
+	"github.com/cipl-sheik/bugtracking-go"
 )
 
 type pickleIntegration struct{}

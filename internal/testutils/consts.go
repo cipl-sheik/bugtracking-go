@@ -4,7 +4,7 @@ import (
 	"os"
 	"time"
 
-	"github.com/cipl-sheik/bugtrack-go/internal/util"
+	"github.com/cipl-sheik/bugtracking-go/internal/util"
 )
 
 func IsCI() bool {

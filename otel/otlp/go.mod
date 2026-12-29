@@ -1,11 +1,11 @@
-module github.com/cipl-sheik/bugtrack-go/otel/otlp
+module github.com/cipl-sheik/bugtracking-go/otel/otlp
 
 go 1.26.0
 
-replace github.com/cipl-sheik/bugtrack-go => ../../
+replace github.com/cipl-sheik/bugtracking-go => ../../
 
 require (
-	github.com/cipl-sheik/bugtrack-go v1.0.0-beta.2
+	github.com/cipl-sheik/bugtracking-go v1.0.0-beta.2
 	go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp v1.47.0
 	go.opentelemetry.io/otel/sdk v1.47.0
 )

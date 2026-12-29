@@ -7,9 +7,9 @@ import (
 	"net"
 	"time"
 
-	"github.com/cipl-sheik/bugtrack-go"
-	"github.com/cipl-sheik/bugtrack-go/_examples/grpc/server/examplepb"
-	bugtrackgrpc "github.com/cipl-sheik/bugtrack-go/grpc"
+	"github.com/cipl-sheik/bugtracking-go"
+	"github.com/cipl-sheik/bugtracking-go/_examples/grpc/server/examplepb"
+	bugtrackgrpc "github.com/cipl-sheik/bugtracking-go/grpc"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/metadata"
 )

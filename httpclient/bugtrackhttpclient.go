@@ -1,7 +1,7 @@
 // Package bugtrackhttpclient provides BugTrack integration for Requests modules to enable distributed tracing between services.
 // It is compatible with `net/http.RoundTripper`.
 //
-//	import bugtrackhttpclient "github.com/cipl-sheik/bugtrack-go/httpclient"
+//	import bugtrackhttpclient "github.com/cipl-sheik/bugtracking-go/httpclient"
 //
 //	roundTrippper := bugtrackhttpclient.NewBugTrackRoundTripper(nil, nil)
 //	client := &http.Client{
@@ -21,9 +21,9 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/cipl-sheik/bugtrack-go"
-	"github.com/cipl-sheik/bugtrack-go/internal/httputils"
-	"github.com/cipl-sheik/bugtrack-go/internal/traceutils"
+	"github.com/cipl-sheik/bugtracking-go"
+	"github.com/cipl-sheik/bugtracking-go/internal/httputils"
+	"github.com/cipl-sheik/bugtracking-go/internal/traceutils"
 )
 
 // BugTrackRoundTripTracerOption provides a specific type in which defines the option for BugTrackRoundTripper.

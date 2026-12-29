@@ -1,11 +1,11 @@
-module github.com/cipl-sheik/bugtrack-go/iris
+module github.com/cipl-sheik/bugtracking-go/iris
 
 go 1.26.0
 
-replace github.com/cipl-sheik/bugtrack-go => ../
+replace github.com/cipl-sheik/bugtracking-go => ../
 
 require (
-	github.com/cipl-sheik/bugtrack-go v1.0.0-beta.2
+	github.com/cipl-sheik/bugtracking-go v1.0.0-beta.2
 	github.com/google/go-cmp v0.7.0
 	github.com/kataras/iris/v12 v12.2.0
 )

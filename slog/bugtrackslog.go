@@ -5,8 +5,8 @@ import (
 	"log/slog"
 	"slices"
 
-	"github.com/cipl-sheik/bugtrack-go"
-	"github.com/cipl-sheik/bugtrack-go/attribute"
+	"github.com/cipl-sheik/bugtracking-go"
+	"github.com/cipl-sheik/bugtracking-go/attribute"
 )
 
 // Majority of the code in this package is derived from https://github.com/samber/slog-bugtrack AND https://github.com/samber/slog-common

@@ -10,15 +10,15 @@
 
 # Official BugTrack gRPC Interceptor for BugTrack-go SDK
 
-**go.dev:** [https://pkg.go.dev/github.com/cipl-sheik/bugtrack-go/grpc](https://pkg.go.dev/github.com/cipl-sheik/bugtrack-go/grpc)
+**go.dev:** [https://pkg.go.dev/github.com/cipl-sheik/bugtracking-go/grpc](https://pkg.go.dev/github.com/cipl-sheik/bugtracking-go/grpc)
 
-**Example:** https://github.com/cipl-sheik/bugtrack-go/tree/master/_examples/grpc
+**Example:** https://github.com/cipl-sheik/bugtracking-go/tree/master/_examples/grpc
 
 
 ## Installation
 
 ```sh
-go get github.com/cipl-sheik/bugtrack-go/grpc
+go get github.com/cipl-sheik/bugtracking-go/grpc
 ```
 
 ## Server-Side Usage
@@ -32,8 +32,8 @@ import (
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/reflection"
 
-	"github.com/cipl-sheik/bugtrack-go"
-	bugtrackgrpc "github.com/cipl-sheik/bugtrack-go/grpc"
+	"github.com/cipl-sheik/bugtracking-go"
+	bugtrackgrpc "github.com/cipl-sheik/bugtracking-go/grpc"
 )
 
 func main() {
@@ -83,8 +83,8 @@ import (
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
 
-	"github.com/cipl-sheik/bugtrack-go"
-	bugtrackgrpc "github.com/cipl-sheik/bugtrack-go/grpc"
+	"github.com/cipl-sheik/bugtracking-go"
+	bugtrackgrpc "github.com/cipl-sheik/bugtracking-go/grpc"
 )
 
 func main() {

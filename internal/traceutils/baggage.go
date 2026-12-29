@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/cipl-sheik/bugtrack-go/internal/debuglog"
-	"github.com/cipl-sheik/bugtrack-go/internal/otel/baggage"
+	"github.com/cipl-sheik/bugtracking-go/internal/debuglog"
+	"github.com/cipl-sheik/bugtracking-go/internal/otel/baggage"
 )
 
 // MergeBaggage merges an existing baggage header with a BugTrack-generated one.

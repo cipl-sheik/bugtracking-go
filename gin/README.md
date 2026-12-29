@@ -10,14 +10,14 @@
 
 # Official BugTrack Gin Handler for BugTrack-go SDK
 
-**go.dev:** https://pkg.go.dev/github.com/cipl-sheik/bugtrack-go/gin
+**go.dev:** https://pkg.go.dev/github.com/cipl-sheik/bugtracking-go/gin
 
-**Example:** https://github.com/cipl-sheik/bugtrack-go/tree/master/_examples/gin
+**Example:** https://github.com/cipl-sheik/bugtracking-go/tree/master/_examples/gin
 
 ## Installation
 
 ```sh
-go get github.com/cipl-sheik/bugtrack-go/gin
+go get github.com/cipl-sheik/bugtracking-go/gin
 ```
 
 ```go
@@ -25,8 +25,8 @@ import (
     "fmt"
     "net/http"
 
-    "github.com/cipl-sheik/bugtrack-go"
-    bugtrackgin "github.com/cipl-sheik/bugtrack-go/gin"
+    "github.com/cipl-sheik/bugtracking-go"
+    bugtrackgin "github.com/cipl-sheik/bugtracking-go/gin"
     "github.com/gin-gonic/gin"
 )
 

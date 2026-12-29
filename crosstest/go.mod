@@ -1,37 +1,37 @@
-module github.com/cipl-sheik/bugtrack-go/crosstest
+module github.com/cipl-sheik/bugtracking-go/crosstest
 
 go 1.26.0
 
 replace (
-	github.com/cipl-sheik/bugtrack-go => ../
-	github.com/cipl-sheik/bugtrack-go/echo => ../echo
-	github.com/cipl-sheik/bugtrack-go/fasthttp => ../fasthttp
-	github.com/cipl-sheik/bugtrack-go/fiber => ../fiber
-	github.com/cipl-sheik/bugtrack-go/fiberv3 => ../fiberv3
-	github.com/cipl-sheik/bugtrack-go/gin => ../gin
-	github.com/cipl-sheik/bugtrack-go/grpc => ../grpc
-	github.com/cipl-sheik/bugtrack-go/iris => ../iris
-	github.com/cipl-sheik/bugtrack-go/logrus => ../logrus
-	github.com/cipl-sheik/bugtrack-go/negroni => ../negroni
-	github.com/cipl-sheik/bugtrack-go/otel => ../otel
-	github.com/cipl-sheik/bugtrack-go/slog => ../slog
-	github.com/cipl-sheik/bugtrack-go/zap => ../zap
+	github.com/cipl-sheik/bugtracking-go => ../
+	github.com/cipl-sheik/bugtracking-go/echo => ../echo
+	github.com/cipl-sheik/bugtracking-go/fasthttp => ../fasthttp
+	github.com/cipl-sheik/bugtracking-go/fiber => ../fiber
+	github.com/cipl-sheik/bugtracking-go/fiberv3 => ../fiberv3
+	github.com/cipl-sheik/bugtracking-go/gin => ../gin
+	github.com/cipl-sheik/bugtracking-go/grpc => ../grpc
+	github.com/cipl-sheik/bugtracking-go/iris => ../iris
+	github.com/cipl-sheik/bugtracking-go/logrus => ../logrus
+	github.com/cipl-sheik/bugtracking-go/negroni => ../negroni
+	github.com/cipl-sheik/bugtracking-go/otel => ../otel
+	github.com/cipl-sheik/bugtracking-go/slog => ../slog
+	github.com/cipl-sheik/bugtracking-go/zap => ../zap
 )
 
 require (
-	github.com/cipl-sheik/bugtrack-go v1.0.0-beta.2
-	github.com/cipl-sheik/bugtrack-go/echo v1.0.0-beta.2
-	github.com/cipl-sheik/bugtrack-go/fasthttp v1.0.0-beta.2
-	github.com/cipl-sheik/bugtrack-go/fiber v1.0.0-beta.2
-	github.com/cipl-sheik/bugtrack-go/fiberv3 v1.0.0-beta.2
-	github.com/cipl-sheik/bugtrack-go/gin v1.0.0-beta.2
-	github.com/cipl-sheik/bugtrack-go/grpc v1.0.0-beta.2
-	github.com/cipl-sheik/bugtrack-go/iris v1.0.0-beta.2
-	github.com/cipl-sheik/bugtrack-go/logrus v1.0.0-beta.2
-	github.com/cipl-sheik/bugtrack-go/negroni v1.0.0-beta.2
-	github.com/cipl-sheik/bugtrack-go/otel v1.0.0-beta.2
-	github.com/cipl-sheik/bugtrack-go/slog v1.0.0-beta.2
-	github.com/cipl-sheik/bugtrack-go/zap v1.0.0-beta.2
+	github.com/cipl-sheik/bugtracking-go v1.0.0-beta.2
+	github.com/cipl-sheik/bugtracking-go/echo v1.0.0-beta.2
+	github.com/cipl-sheik/bugtracking-go/fasthttp v1.0.0-beta.2
+	github.com/cipl-sheik/bugtracking-go/fiber v1.0.0-beta.2
+	github.com/cipl-sheik/bugtracking-go/fiberv3 v1.0.0-beta.2
+	github.com/cipl-sheik/bugtracking-go/gin v1.0.0-beta.2
+	github.com/cipl-sheik/bugtracking-go/grpc v1.0.0-beta.2
+	github.com/cipl-sheik/bugtracking-go/iris v1.0.0-beta.2
+	github.com/cipl-sheik/bugtracking-go/logrus v1.0.0-beta.2
+	github.com/cipl-sheik/bugtracking-go/negroni v1.0.0-beta.2
+	github.com/cipl-sheik/bugtracking-go/otel v1.0.0-beta.2
+	github.com/cipl-sheik/bugtracking-go/slog v1.0.0-beta.2
+	github.com/cipl-sheik/bugtracking-go/zap v1.0.0-beta.2
 	github.com/gin-gonic/gin v1.9.1
 	github.com/gofiber/fiber/v2 v2.52.14
 	github.com/gofiber/fiber/v3 v3.3.0

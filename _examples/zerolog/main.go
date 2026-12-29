@@ -5,8 +5,8 @@ import (
 	"os"
 	"time"
 
-	"github.com/cipl-sheik/bugtrack-go"
-	bugtrackzerolog "github.com/cipl-sheik/bugtrack-go/zerolog"
+	"github.com/cipl-sheik/bugtracking-go"
+	bugtrackzerolog "github.com/cipl-sheik/bugtracking-go/zerolog"
 	"github.com/rs/zerolog"
 )
 

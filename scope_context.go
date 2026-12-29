@@ -4,7 +4,7 @@ import (
 	"context"
 	"sync"
 
-	"github.com/cipl-sheik/bugtrack-go/internal/contextkey"
+	"github.com/cipl-sheik/bugtracking-go/internal/contextkey"
 )
 
 type scopeContextKey struct{}

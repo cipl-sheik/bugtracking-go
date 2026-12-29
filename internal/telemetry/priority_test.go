@@ -3,7 +3,7 @@ package telemetry
 import (
 	"testing"
 
-	"github.com/cipl-sheik/bugtrack-go/internal/ratelimit"
+	"github.com/cipl-sheik/bugtracking-go/internal/ratelimit"
 )
 
 func TestPriority_String(t *testing.T) {

@@ -10,14 +10,14 @@
 
 # Official BugTrack Negroni Handler for BugTrack-go SDK
 
-**go.dev:** https://pkg.go.dev/github.com/cipl-sheik/bugtrack-go/negroni
+**go.dev:** https://pkg.go.dev/github.com/cipl-sheik/bugtracking-go/negroni
 
-**Example:** https://github.com/cipl-sheik/bugtrack-go/tree/master/_examples/negroni
+**Example:** https://github.com/cipl-sheik/bugtracking-go/tree/master/_examples/negroni
 
 ## Installation
 
 ```sh
-go get github.com/cipl-sheik/bugtrack-go/negroni
+go get github.com/cipl-sheik/bugtracking-go/negroni
 ```
 
 ```go
@@ -25,8 +25,8 @@ import (
     "fmt"
     "net/http"
 
-    "github.com/cipl-sheik/bugtrack-go"
-    bugtracknegroni "github.com/cipl-sheik/bugtrack-go/negroni"
+    "github.com/cipl-sheik/bugtracking-go"
+    bugtracknegroni "github.com/cipl-sheik/bugtracking-go/negroni"
     "github.com/urfave/negroni"
 )
 

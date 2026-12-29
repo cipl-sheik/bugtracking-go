@@ -13,7 +13,7 @@ moves serialization to the background and sends events by priority to limit drop
 
 > [!NOTE]
 > v1 is in alpha. Let us know how the upgrade goes in the
-> [v1 alpha feedback issue](https://github.com/cipl-sheik/bugtrack-go/issues/1463).
+> [v1 alpha feedback issue](https://github.com/cipl-sheik/bugtracking-go/issues/1463).
 
 The following sections cover the changes most applications need to make.
 [Appendix: All API Breakages](#appendix-all-api-breakages) maps every removed or
@@ -134,7 +134,7 @@ writer, err := bugtrackzerolog.New(ctx, writerOptions)
 
 Custom transports send envelopes and flush with a context. The new async
 transport includes priority scheduling, background serialization and flushing
-fixes. To create a custom transport, import `github.com/cipl-sheik/bugtrack-go/protocol` and implement:
+fixes. To create a custom transport, import `github.com/cipl-sheik/bugtracking-go/protocol` and implement:
 
 ```go
 type Transport interface {
@@ -301,7 +301,7 @@ type Transport interface {
 
 ### Feedback
 
-We would love to hear your experience while trying out the SDK. You can leave your feedback under [v1 alpha](https://github.com/cipl-sheik/bugtrack-go/issues/1463).
+We would love to hear your experience while trying out the SDK. You can leave your feedback under [v1 alpha](https://github.com/cipl-sheik/bugtracking-go/issues/1463).
 
 ## Migrating from raven-go
 

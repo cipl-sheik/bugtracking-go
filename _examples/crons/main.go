@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/cipl-sheik/bugtrack-go"
+	"github.com/cipl-sheik/bugtracking-go"
 )
 
 func runTask(monitorSlug string, duration time.Duration, shouldFail bool) {

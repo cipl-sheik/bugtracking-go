@@ -4,7 +4,7 @@ import (
 	"context"
 	"testing"
 
-	"github.com/cipl-sheik/bugtrack-go/internal/testutils"
+	"github.com/cipl-sheik/bugtracking-go/internal/testutils"
 )
 
 func TestBugTrackLogger_ShouldLinkToCorrectSpan(t *testing.T) {

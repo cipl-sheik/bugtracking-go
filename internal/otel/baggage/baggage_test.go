@@ -26,7 +26,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/cipl-sheik/bugtrack-go/internal/otel/baggage/internal/baggage"
+	"github.com/cipl-sheik/bugtracking-go/internal/otel/baggage/internal/baggage"
 )
 
 var rng *rand.Rand

@@ -1,4 +1,4 @@
-# cipl-sheik/bugtrack-go c85a1c37851dd427e3acd8eaf0a51df6e2cad2ee
+# cipl-sheik/bugtracking-go c85a1c37851dd427e3acd8eaf0a51df6e2cad2ee
 
 rubric = "sdk"
 
@@ -7,7 +7,7 @@ rubric = "sdk"
 paths = ["*.go", "*/**"]
 families = ["server"]
 
-# Root module github.com/cipl-sheik/bugtrack-go: every integration module requires it.
+# Root module github.com/cipl-sheik/bugtracking-go: every integration module requires it.
 # go.mod carries the minimum Go version and the dependencies every customer inherits; go.sum pins them.
 # http/ and httpclient/ live in the root module but are integrations, so they are not shared core.
 [[area]]

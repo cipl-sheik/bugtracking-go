@@ -22,7 +22,7 @@ import (
 	"example.com/app/pkg"
 	"example.com/local"
 	"example.com/workspace"
-	"github.com/cipl-sheik/bugtrack-go"
+	"github.com/cipl-sheik/bugtracking-go"
 	"github.com/google/go-cmp/cmp"
 )
 
@@ -71,15 +71,15 @@ func TestStacktraceApplicationBinary(t *testing.T) {
 	dir := t.TempDir()
 	for name, content := range map[string]string{
 		// Starting from the SDK's go.mod keeps the Go and dependency versions in sync.
-		"go.mod": strings.Replace(string(goMod), "module github.com/cipl-sheik/bugtrack-go", "module example.com/app", 1) + `
+		"go.mod": strings.Replace(string(goMod), "module github.com/cipl-sheik/bugtracking-go", "module example.com/app", 1) + `
 require (
 	example.com/local v0.0.0
-	github.com/cipl-sheik/bugtrack-go v0.0.0
+	github.com/cipl-sheik/bugtracking-go v0.0.0
 )
 
 replace (
 	example.com/local => ./local
-	github.com/cipl-sheik/bugtrack-go => ` + strconv.Quote(root) + `
+	github.com/cipl-sheik/bugtracking-go => ` + strconv.Quote(root) + `
 )
 `,
 		"go.sum":                 string(goSum),

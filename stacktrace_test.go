@@ -36,18 +36,18 @@ func TestSplitQualifiedFunctionName(t *testing.T) {
 		{"runtime.Callers", "runtime", "Callers"},
 		{"main.main.func1", "main", "main.func1"},
 		{
-			"github.com/cipl-sheik/bugtrack-go.Init",
-			"github.com/cipl-sheik/bugtrack-go",
+			"github.com/cipl-sheik/bugtracking-go.Init",
+			"github.com/cipl-sheik/bugtracking-go",
 			"Init",
 		},
 		{
-			"github.com/cipl-sheik/bugtrack-go.(*Hub).Flush",
-			"github.com/cipl-sheik/bugtrack-go",
+			"github.com/cipl-sheik/bugtracking-go.(*Hub).Flush",
+			"github.com/cipl-sheik/bugtracking-go",
 			"(*Hub).Flush",
 		},
 		{
-			"github.com/cipl-sheik/bugtrack-go.Test.func2.1.1",
-			"github.com/cipl-sheik/bugtrack-go",
+			"github.com/cipl-sheik/bugtracking-go.Test.func2.1.1",
+			"github.com/cipl-sheik/bugtracking-go",
 			"Test.func2.1.1",
 		},
 		{
@@ -89,22 +89,22 @@ func TestCreateFrames(t *testing.T) {
 					File:     "/goroot/src/testing/testing.go",
 				},
 				{
-					Function: "github.com/cipl-sheik/bugtrack-go_test.TestNewStacktrace.func1",
+					Function: "github.com/cipl-sheik/bugtracking-go_test.TestNewStacktrace.func1",
 					File:     "/somewhere/bugtrack/bugtrack-go/stacktrace_external_test.go",
 				},
 				{
-					Function: "github.com/cipl-sheik/bugtrack-go.StacktraceTestHelper.NewStacktrace",
+					Function: "github.com/cipl-sheik/bugtracking-go.StacktraceTestHelper.NewStacktrace",
 					File:     "/somewhere/bugtrack/bugtrack-go/stacktrace_test.go",
 				},
 				{
-					Function: "github.com/cipl-sheik/bugtrack-go.NewStacktrace",
+					Function: "github.com/cipl-sheik/bugtracking-go.NewStacktrace",
 					File:     "/somewhere/bugtrack/bugtrack-go/stacktrace.go",
 				},
 			},
 			out: []Frame{
 				{
 					Function: "TestNewStacktrace.func1",
-					Module:   "github.com/cipl-sheik/bugtrack-go_test",
+					Module:   "github.com/cipl-sheik/bugtracking-go_test",
 					AbsPath:  "/somewhere/bugtrack/bugtrack-go/stacktrace_external_test.go",
 					InApp:    true,
 				},
@@ -114,11 +114,11 @@ func TestCreateFrames(t *testing.T) {
 		{
 			in: []runtime.Frame{
 				{
-					Function: "github.com/cipl-sheik/bugtrack-go/http/integration.Example.Integration",
+					Function: "github.com/cipl-sheik/bugtracking-go/http/integration.Example.Integration",
 					File:     "/somewhere/bugtrack/bugtrack-go/http/integration/integration.go",
 				},
 				{
-					Function: "github.com/cipl-sheik/bugtrack-go/http.(*Handler).Handle",
+					Function: "github.com/cipl-sheik/bugtracking-go/http.(*Handler).Handle",
 					File:     "/somewhere/bugtrack/bugtrack-go/http/bugtrackhttp.go",
 				},
 				{

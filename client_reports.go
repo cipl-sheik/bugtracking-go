@@ -1,9 +1,9 @@
 package bugtrack
 
 import (
-	"github.com/cipl-sheik/bugtrack-go/attribute"
-	"github.com/cipl-sheik/bugtrack-go/internal/ratelimit"
-	"github.com/cipl-sheik/bugtrack-go/internal/telemetry"
+	"github.com/cipl-sheik/bugtracking-go/attribute"
+	"github.com/cipl-sheik/bugtracking-go/internal/ratelimit"
+	"github.com/cipl-sheik/bugtracking-go/internal/telemetry"
 )
 
 // DiscardCounts returns client report counts for a dropped event.

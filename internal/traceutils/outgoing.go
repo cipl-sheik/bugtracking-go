@@ -4,7 +4,7 @@ import (
 	"context"
 	"strings"
 
-	"github.com/cipl-sheik/bugtrack-go"
+	"github.com/cipl-sheik/bugtracking-go"
 )
 
 // OutgoingHeaders selects the BugTrack trace, merges existing baggage, and

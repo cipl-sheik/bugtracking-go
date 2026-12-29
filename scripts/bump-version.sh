@@ -26,11 +26,11 @@ replace "const SDKVersion = \"[\w.-]+\"" "const SDKVersion = \"$NEW_VERSION\"" .
 # Replace root module versions in submodules
 GO_MOD_FILES=$(find . -type f -name 'go.mod' -not -path ./go.mod)
 for GO_MOD in ${GO_MOD_FILES}; do
-    replace "github.com/cipl-sheik/bugtrack-go v.*" "github.com/cipl-sheik/bugtrack-go v${NEW_VERSION}" "${GO_MOD}"
+    replace "github.com/cipl-sheik/bugtracking-go v.*" "github.com/cipl-sheik/bugtracking-go v${NEW_VERSION}" "${GO_MOD}"
 done
 
 # Replace bugtrack-go submodule versions (e.g., bugtrack-go/echo, bugtrack-go/gin)
 # in go.mod files that depend on multiple submodules (like crosstest/go.mod).
 for GO_MOD in ${GO_MOD_FILES}; do
-	perl -i -pe "s!(github\.com/cipl-sheik/bugtrack-go/\S+) v[\w.\-]+!\$1 v${NEW_VERSION}!g" "${GO_MOD}"
+	perl -i -pe "s!(github\.com/cipl-sheik/bugtracking-go/\S+) v[\w.\-]+!\$1 v${NEW_VERSION}!g" "${GO_MOD}"
 done

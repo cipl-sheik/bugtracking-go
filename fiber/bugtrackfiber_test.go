@@ -15,10 +15,10 @@ import (
 	"github.com/gofiber/fiber/v2/middleware/cache"
 	"github.com/gofiber/fiber/v2/middleware/recover"
 
-	"github.com/cipl-sheik/bugtrack-go"
-	bugtrackfiber "github.com/cipl-sheik/bugtrack-go/fiber"
-	"github.com/cipl-sheik/bugtrack-go/internal/bugtracktest"
-	"github.com/cipl-sheik/bugtrack-go/internal/testutils"
+	"github.com/cipl-sheik/bugtracking-go"
+	bugtrackfiber "github.com/cipl-sheik/bugtracking-go/fiber"
+	"github.com/cipl-sheik/bugtracking-go/internal/bugtracktest"
+	"github.com/cipl-sheik/bugtracking-go/internal/testutils"
 	"github.com/google/go-cmp/cmp"
 	"github.com/google/go-cmp/cmp/cmpopts"
 )

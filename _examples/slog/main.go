@@ -8,8 +8,8 @@ import (
 
 	"log/slog"
 
-	"github.com/cipl-sheik/bugtrack-go"
-	bugtrackslog "github.com/cipl-sheik/bugtrack-go/slog"
+	"github.com/cipl-sheik/bugtracking-go"
+	bugtrackslog "github.com/cipl-sheik/bugtracking-go/slog"
 )
 
 func main() {

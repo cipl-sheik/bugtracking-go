@@ -4,9 +4,9 @@ import (
 	"context"
 	"testing"
 
-	"github.com/cipl-sheik/bugtrack-go"
-	bugtrackgrpc "github.com/cipl-sheik/bugtrack-go/grpc"
-	"github.com/cipl-sheik/bugtrack-go/internal/bugtracktest"
+	"github.com/cipl-sheik/bugtracking-go"
+	bugtrackgrpc "github.com/cipl-sheik/bugtracking-go/grpc"
+	"github.com/cipl-sheik/bugtracking-go/internal/bugtracktest"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/metadata"

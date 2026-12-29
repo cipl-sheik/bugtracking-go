@@ -9,8 +9,8 @@ import (
 	"slices"
 	"sync"
 
-	"github.com/cipl-sheik/bugtrack-go/attribute"
-	"github.com/cipl-sheik/bugtrack-go/protocol"
+	"github.com/cipl-sheik/bugtracking-go/attribute"
+	"github.com/cipl-sheik/bugtracking-go/protocol"
 )
 
 // MockTransport implements [Transport] for use in tests.

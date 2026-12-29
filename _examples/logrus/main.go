@@ -6,8 +6,8 @@ import (
 	"os"
 	"time"
 
-	"github.com/cipl-sheik/bugtrack-go"
-	bugtracklogrus "github.com/cipl-sheik/bugtrack-go/logrus"
+	"github.com/cipl-sheik/bugtracking-go"
+	bugtracklogrus "github.com/cipl-sheik/bugtracking-go/logrus"
 	"github.com/sirupsen/logrus"
 )
 

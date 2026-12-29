@@ -10,13 +10,13 @@
 
 # Official BugTrack Logrus Hook for BugTrack-go SDK
 
-**Go.dev Documentation:** https://pkg.go.dev/github.com/cipl-sheik/bugtrack-go/logrus  
-**Example Usage:** https://github.com/cipl-sheik/bugtrack-go/tree/master/_examples/logrus
+**Go.dev Documentation:** https://pkg.go.dev/github.com/cipl-sheik/bugtracking-go/logrus  
+**Example Usage:** https://github.com/cipl-sheik/bugtracking-go/tree/master/_examples/logrus
 
 ## Installation
 
 ```sh
-go get github.com/cipl-sheik/bugtrack-go/logrus
+go get github.com/cipl-sheik/bugtracking-go/logrus
 ```
 
 ## Usage
@@ -30,8 +30,8 @@ import (
 	"os"
 	"time"
 
-	"github.com/cipl-sheik/bugtrack-go"
-	bugtracklogrus "github.com/cipl-sheik/bugtrack-go/logrus"
+	"github.com/cipl-sheik/bugtracking-go"
+	bugtracklogrus "github.com/cipl-sheik/bugtracking-go/logrus"
 	"github.com/sirupsen/logrus"
 )
 

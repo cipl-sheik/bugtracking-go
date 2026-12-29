@@ -10,22 +10,22 @@
 
 # Official BugTrack [Iris](https://github.com/kataras/iris) Handler for BugTrack-go SDK
 
-**go.dev:** https://pkg.go.dev/github.com/cipl-sheik/bugtrack-go/iris
+**go.dev:** https://pkg.go.dev/github.com/cipl-sheik/bugtracking-go/iris
 
-**Example:** https://github.com/cipl-sheik/bugtrack-go/tree/master/_examples/iris
+**Example:** https://github.com/cipl-sheik/bugtracking-go/tree/master/_examples/iris
 
 ## Installation
 
 ```sh
-go get github.com/cipl-sheik/bugtrack-go/iris
+go get github.com/cipl-sheik/bugtracking-go/iris
 ```
 
 ```go
 import (
     "fmt"
 
-    "github.com/cipl-sheik/bugtrack-go"
-    bugtrackiris "github.com/cipl-sheik/bugtrack-go/iris"
+    "github.com/cipl-sheik/bugtracking-go"
+    bugtrackiris "github.com/cipl-sheik/bugtracking-go/iris"
     "github.com/kataras/iris/v12"
 )
 

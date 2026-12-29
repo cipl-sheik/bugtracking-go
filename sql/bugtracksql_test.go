@@ -6,8 +6,8 @@ import (
 	"database/sql/driver"
 	"testing"
 
-	bugtracksql "github.com/cipl-sheik/bugtrack-go/sql"
-	"github.com/cipl-sheik/bugtrack-go/sql/internal/fakedriver"
+	bugtracksql "github.com/cipl-sheik/bugtracking-go/sql"
+	"github.com/cipl-sheik/bugtracking-go/sql/internal/fakedriver"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )

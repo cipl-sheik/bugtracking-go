@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"time"
 
-	"github.com/cipl-sheik/bugtrack-go/protocol"
+	"github.com/cipl-sheik/bugtracking-go/protocol"
 )
 
 // ClientReport is the payload sent to BugTrack for tracking discarded events.

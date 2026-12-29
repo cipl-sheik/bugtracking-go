@@ -10,14 +10,14 @@
 
 # Official BugTrack net/http Handler for BugTrack-go SDK
 
-**go.dev:** https://pkg.go.dev/github.com/cipl-sheik/bugtrack-go/http
+**go.dev:** https://pkg.go.dev/github.com/cipl-sheik/bugtracking-go/http
 
-**Example:** https://github.com/cipl-sheik/bugtrack-go/tree/master/_examples/http
+**Example:** https://github.com/cipl-sheik/bugtracking-go/tree/master/_examples/http
 
 ## Installation
 
 ```sh
-go get github.com/cipl-sheik/bugtrack-go/http
+go get github.com/cipl-sheik/bugtracking-go/http
 ```
 
 ```go
@@ -25,8 +25,8 @@ import (
     "fmt"
     "net/http"
 
-    "github.com/cipl-sheik/bugtrack-go"
-    bugtrackhttp "github.com/cipl-sheik/bugtrack-go/http"
+    "github.com/cipl-sheik/bugtracking-go"
+    bugtrackhttp "github.com/cipl-sheik/bugtracking-go/http"
 )
 
 // To initialize BugTrack's handler, you need to initialize BugTrack itself beforehand

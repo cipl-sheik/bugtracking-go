@@ -4,9 +4,9 @@ import (
 	"context"
 	"testing"
 
-	"github.com/cipl-sheik/bugtrack-go"
-	"github.com/cipl-sheik/bugtrack-go/internal/bugtracktest"
-	bugtrackotel "github.com/cipl-sheik/bugtrack-go/otel"
+	"github.com/cipl-sheik/bugtracking-go"
+	"github.com/cipl-sheik/bugtracking-go/internal/bugtracktest"
+	bugtrackotel "github.com/cipl-sheik/bugtracking-go/otel"
 	"github.com/stretchr/testify/assert"
 	"go.opentelemetry.io/otel/trace"
 )

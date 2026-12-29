@@ -7,7 +7,7 @@ import (
 	"testing/synctest"
 	"time"
 
-	"github.com/cipl-sheik/bugtrack-go/internal/ratelimit"
+	"github.com/cipl-sheik/bugtracking-go/internal/ratelimit"
 )
 
 type testItem struct {

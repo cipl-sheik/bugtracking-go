@@ -4,9 +4,9 @@ import (
 	"context"
 	"time"
 
-	"github.com/cipl-sheik/bugtrack-go/internal/ratelimit"
-	"github.com/cipl-sheik/bugtrack-go/protocol"
-	"github.com/cipl-sheik/bugtrack-go/report"
+	"github.com/cipl-sheik/bugtracking-go/internal/ratelimit"
+	"github.com/cipl-sheik/bugtracking-go/protocol"
+	"github.com/cipl-sheik/bugtracking-go/report"
 )
 
 // Processor is the top-level object that wraps the scheduler and buffers.

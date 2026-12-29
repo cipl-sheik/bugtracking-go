@@ -1,6 +1,6 @@
 package telemetry
 
-import "github.com/cipl-sheik/bugtrack-go/internal/ratelimit"
+import "github.com/cipl-sheik/bugtracking-go/internal/ratelimit"
 
 // Priority represents the importance level of a category for buffer management.
 type Priority int

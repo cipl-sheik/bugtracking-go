@@ -10,9 +10,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/cipl-sheik/bugtrack-go/attribute"
-	"github.com/cipl-sheik/bugtrack-go/internal/debuglog"
-	"github.com/cipl-sheik/bugtrack-go/internal/httputils"
+	"github.com/cipl-sheik/bugtracking-go/attribute"
+	"github.com/cipl-sheik/bugtracking-go/internal/debuglog"
+	"github.com/cipl-sheik/bugtracking-go/internal/httputils"
 )
 
 // Scope holds contextual data for an operation.

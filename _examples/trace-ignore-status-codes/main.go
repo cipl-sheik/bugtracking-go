@@ -7,8 +7,8 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/cipl-sheik/bugtrack-go"
-	bugtrackhttp "github.com/cipl-sheik/bugtrack-go/http"
+	"github.com/cipl-sheik/bugtracking-go"
+	bugtrackhttp "github.com/cipl-sheik/bugtracking-go/http"
 )
 
 func main() {

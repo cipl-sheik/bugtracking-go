@@ -6,8 +6,8 @@ import (
 	"log"
 	"net/http"
 
-	"github.com/cipl-sheik/bugtrack-go"
-	bugtrackecho "github.com/cipl-sheik/bugtrack-go/echo"
+	"github.com/cipl-sheik/bugtracking-go"
+	bugtrackecho "github.com/cipl-sheik/bugtracking-go/echo"
 	"github.com/labstack/echo/v5"
 	"github.com/labstack/echo/v5/middleware"
 )

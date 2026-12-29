@@ -10,22 +10,22 @@
 
 # Official BugTrack fiber Handler for BugTrack-go SDK
 
-**Godoc:** https://godoc.org/github.com/cipl-sheik/bugtrack-go/fiber
+**Godoc:** https://godoc.org/github.com/cipl-sheik/bugtracking-go/fiber
 
-**Example:** https://github.com/cipl-sheik/bugtrack-go/tree/master/example/fiber
+**Example:** https://github.com/cipl-sheik/bugtracking-go/tree/master/example/fiber
 
 ## Installation
 
 ```sh
-go get github.com/cipl-sheik/bugtrack-go/fiber
+go get github.com/cipl-sheik/bugtracking-go/fiber
 ```
 
 ```go
 import (
 	"fmt"
 	"github.com/gofiber/fiber/v2"
-	"github.com/cipl-sheik/bugtrack-go"
-	bugtrackfiber "github.com/cipl-sheik/bugtrack-go/fiber"
+	"github.com/cipl-sheik/bugtracking-go"
+	bugtrackfiber "github.com/cipl-sheik/bugtracking-go/fiber"
 	"github.com/gofiber/fiber/v2/utils"
 )
 ```

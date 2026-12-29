@@ -7,7 +7,7 @@ import (
 	"io"
 	"testing"
 
-	"github.com/cipl-sheik/bugtrack-go/internal/debuglog"
+	"github.com/cipl-sheik/bugtracking-go/internal/debuglog"
 )
 
 func Test_spanRecorder_record(t *testing.T) {

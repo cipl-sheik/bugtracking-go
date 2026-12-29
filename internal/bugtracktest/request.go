@@ -6,7 +6,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/cipl-sheik/bugtrack-go"
+	"github.com/cipl-sheik/bugtracking-go"
 )
 
 // CheckRequestIsolation exercises sequential reuse and concurrent requests.

@@ -3,7 +3,7 @@ package common
 import (
 	"context"
 
-	"github.com/cipl-sheik/bugtrack-go"
+	"github.com/cipl-sheik/bugtracking-go"
 	"go.opentelemetry.io/otel/trace"
 )
 

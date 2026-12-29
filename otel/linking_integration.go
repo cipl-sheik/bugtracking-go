@@ -3,8 +3,8 @@ package bugtrackotel
 import (
 	"context"
 
-	"github.com/cipl-sheik/bugtrack-go"
-	"github.com/cipl-sheik/bugtrack-go/otel/internal/common"
+	"github.com/cipl-sheik/bugtracking-go"
+	"github.com/cipl-sheik/bugtracking-go/otel/internal/common"
 )
 
 type integration struct{}

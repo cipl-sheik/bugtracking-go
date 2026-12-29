@@ -4,7 +4,7 @@ import (
 	"context"
 	"time"
 
-	"github.com/cipl-sheik/bugtrack-go/internal/debuglog"
+	"github.com/cipl-sheik/bugtracking-go/internal/debuglog"
 )
 
 // The version of the SDK.

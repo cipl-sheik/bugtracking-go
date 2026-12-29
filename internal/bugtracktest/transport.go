@@ -8,9 +8,9 @@ import (
 	"slices"
 	"sync"
 
-	"github.com/cipl-sheik/bugtrack-go"
-	"github.com/cipl-sheik/bugtrack-go/attribute"
-	"github.com/cipl-sheik/bugtrack-go/protocol"
+	"github.com/cipl-sheik/bugtracking-go"
+	"github.com/cipl-sheik/bugtracking-go/attribute"
+	"github.com/cipl-sheik/bugtracking-go/protocol"
 )
 
 // Transport is a [bugtrack.Transport] that records what a client sends.

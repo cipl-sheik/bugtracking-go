@@ -58,7 +58,7 @@ func TestRevisionFromBuildInfo(t *testing.T) {
 		},
 		Deps: []*debug.Module{
 			{
-				Path:    "github.com/cipl-sheik/bugtrack-go",
+				Path:    "github.com/cipl-sheik/bugtracking-go",
 				Version: "v0.23.1",
 				Replace: &debug.Module{
 					Path: "pkg/bugtrack",
@@ -84,7 +84,7 @@ func TestRevisionFromBuildInfoNoVcsInformation(t *testing.T) {
 		},
 		Deps: []*debug.Module{
 			{
-				Path:    "github.com/cipl-sheik/bugtrack-go",
+				Path:    "github.com/cipl-sheik/bugtracking-go",
 				Version: "v0.23.1",
 				Replace: &debug.Module{
 					Path: "pkg/bugtrack",

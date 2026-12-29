@@ -5,7 +5,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/cipl-sheik/bugtrack-go/internal/otel/baggage"
+	"github.com/cipl-sheik/bugtracking-go/internal/otel/baggage"
 	"github.com/google/go-cmp/cmp"
 )
 

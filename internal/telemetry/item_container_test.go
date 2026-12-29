@@ -5,8 +5,8 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/cipl-sheik/bugtrack-go/internal/ratelimit"
-	"github.com/cipl-sheik/bugtrack-go/protocol"
+	"github.com/cipl-sheik/bugtracking-go/internal/ratelimit"
+	"github.com/cipl-sheik/bugtracking-go/protocol"
 )
 
 func oneDiscard(category ratelimit.Category) DiscardCounts {

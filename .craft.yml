@@ -59,4 +59,4 @@ targets:
     tagOnly: true
   - name: registry
     sdks:
-      github:cipl-sheik/bugtrack-go:
+      github:cipl-sheik/bugtracking-go:

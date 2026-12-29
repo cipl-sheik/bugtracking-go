@@ -10,12 +10,12 @@ import (
 	"sync"
 	"time"
 
-	"github.com/cipl-sheik/bugtrack-go/internal/debuglog"
-	"github.com/cipl-sheik/bugtrack-go/internal/ratelimit"
-	"github.com/cipl-sheik/bugtrack-go/internal/telemetry"
-	"github.com/cipl-sheik/bugtrack-go/internal/util"
-	"github.com/cipl-sheik/bugtrack-go/protocol"
-	"github.com/cipl-sheik/bugtrack-go/report"
+	"github.com/cipl-sheik/bugtracking-go/internal/debuglog"
+	"github.com/cipl-sheik/bugtracking-go/internal/ratelimit"
+	"github.com/cipl-sheik/bugtracking-go/internal/telemetry"
+	"github.com/cipl-sheik/bugtracking-go/internal/util"
+	"github.com/cipl-sheik/bugtracking-go/protocol"
+	"github.com/cipl-sheik/bugtracking-go/report"
 )
 
 const (
