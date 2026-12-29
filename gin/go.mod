@@ -5,7 +5,7 @@ go 1.26.0
 replace github.com/cipl-sheik/bugtracking-go => ../
 
 require (
-	github.com/cipl-sheik/bugtracking-go v0.1.2
+	github.com/cipl-sheik/bugtracking-go v0.1.3
 	github.com/gin-gonic/gin v1.9.1
 	github.com/google/go-cmp v0.7.0
 )
