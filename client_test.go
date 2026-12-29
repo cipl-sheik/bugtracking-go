@@ -1783,18 +1783,16 @@ func TestTelemetryEnvelopeCarriesIntegrations(t *testing.T) {
 	require.NotEmpty(t, bodies, "expected at least one envelope to be sent")
 	body := bodies[0]
 	mu.Unlock()
-	nl := bytes.IndexByte(body, '\n')
-	require.Positive(t, nl, "envelope body missing header newline")
-	var header struct {
-		Sdk struct {
+	var payload struct {
+		SDK struct {
 			Name         string   `json:"name"`
 			Integrations []string `json:"integrations"`
 		} `json:"sdk"`
 	}
-	require.NoError(t, json.Unmarshal(body[:nl], &header))
+	require.NoError(t, json.Unmarshal(body, &payload))
 
-	assert.Equal(t, sdkIdentifier, header.Sdk.Name)
-	assert.Contains(t, header.Sdk.Integrations, "CustomRegressionIntegration")
+	assert.Equal(t, sdkIdentifier, payload.SDK.Name)
+	assert.Contains(t, payload.SDK.Integrations, "CustomRegressionIntegration")
 }
 
 func TestClient_SetupTelemetryBuffer_NoDSN(t *testing.T) {

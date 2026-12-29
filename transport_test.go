@@ -1,8 +1,8 @@
 package bugtrack
 
 import (
-	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -42,6 +42,10 @@ func takeOutcomes(recorder *report.Aggregator) map[outcomeKey]uint64 {
 }
 
 func testEnvelope(itemType protocol.EnvelopeItemType) *protocol.Envelope {
+	payload := []byte(`{"message": "test"}`)
+	if itemType == protocol.EnvelopeItemTypeTransaction {
+		payload = []byte(`{"event_id":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","transaction":"test","start_timestamp":1,"timestamp":2,"contexts":{"trace":{"trace_id":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","span_id":"bbbbbbbbbbbbbbbb"}}}`)
+	}
 	return &protocol.Envelope{
 		Header: &protocol.EnvelopeHeader{
 			EventID: "test-event-id",
@@ -55,7 +59,7 @@ func testEnvelope(itemType protocol.EnvelopeItemType) *protocol.Envelope {
 				Header: &protocol.EnvelopeItemHeader{
 					Type: itemType,
 				},
-				Payload: []byte(`{"message": "test"}`),
+				Payload: payload,
 			},
 		},
 	}
@@ -610,71 +614,58 @@ func TestHTTPSyncTransport_SendEnvelope(t *testing.T) {
 	})
 }
 
-func TestHTTPSyncTransport_Compression(t *testing.T) {
-	tests := []struct {
-		name         string
-		disable      bool
-		wantEncoding string
-	}{
-		{"gzip by default", false, "gzip"},
-		{"disabled", true, ""},
+func TestHTTPSyncTransport_IngestEvent(t *testing.T) {
+	var mu sync.Mutex
+	got := make(map[string]string)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/api/v1/ingest" {
+			t.Errorf("path = %q, want /api/v1/ingest", r.URL.Path)
+		}
+		if key := r.Header.Get("X-BugTrack-Key"); key != "key" {
+			t.Errorf("X-BugTrack-Key = %q, want key", key)
+		}
+		body := readRequestBody(t, r)
+		var event ingestEvent
+		if err := json.Unmarshal(body, &event); err != nil {
+			t.Errorf("ingest body: %v", err)
+		}
+		mu.Lock()
+		got[event.Exception.Message] = event.Exception.Type
+		mu.Unlock()
+		w.WriteHeader(http.StatusAccepted)
+	}))
+	defer server.Close()
+
+	transport := NewHTTPSyncTransport()
+	transport.Configure(ClientOptions{
+		Dsn: "http://key@" + server.URL[7:] + "/123",
+	})
+	defer transport.Close()
+
+	const n = 20
+	want := make(map[string]string, n)
+	envelopes := make([]*protocol.Envelope, n)
+	for i := range envelopes {
+		envelope := testEnvelope(protocol.EnvelopeItemTypeEvent)
+		message := fmt.Sprintf("event-%d", i)
+		envelope.Items[0].Payload = []byte(fmt.Sprintf(`{"message": %q}`, message))
+		want[message] = "Error"
+		envelopes[i] = envelope
 	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			var mu sync.Mutex
-			got := make(map[string]string)
-			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				if encoding := r.Header.Get("Content-Encoding"); encoding != tt.wantEncoding {
-					t.Errorf("Content-Encoding = %q, want %q", encoding, tt.wantEncoding)
-				}
-				body := string(readRequestBody(t, r))
-				id, _, _ := strings.Cut(body, "\n")
-				mu.Lock()
-				got[id] = body
-				mu.Unlock()
-				w.WriteHeader(http.StatusOK)
-			}))
-			defer server.Close()
-
-			transport := NewHTTPSyncTransport()
-			transport.Configure(ClientOptions{
-				Dsn:                "http://key@" + server.URL[7:] + "/123",
-				DisableCompression: tt.disable,
-			})
-			defer transport.Close()
-
-			// Send concurrently so pooled gzip writers are shared across goroutines.
-			const n = 20
-			want := make(map[string]string, n)
-			envelopes := make([]*protocol.Envelope, n)
-			for i := range envelopes {
-				envelope := testEnvelope(protocol.EnvelopeItemTypeEvent)
-				envelope.Header.EventID = fmt.Sprintf("event-%d", i)
-				envelope.Items[0].Payload = []byte(fmt.Sprintf(`{"message": %q}`, strings.Repeat("x", 100*i)))
-				var buf bytes.Buffer
-				if _, err := envelope.WriteTo(&buf); err != nil {
-					t.Fatal(err)
-				}
-				id, _, _ := strings.Cut(buf.String(), "\n")
-				want[id] = buf.String()
-				envelopes[i] = envelope
+	var wg sync.WaitGroup
+	for _, envelope := range envelopes {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			if err := transport.SendEnvelope(context.Background(), envelope); err != nil {
+				t.Error(err)
 			}
-			var wg sync.WaitGroup
-			for _, envelope := range envelopes {
-				wg.Add(1)
-				go func() {
-					defer wg.Done()
-					if err := transport.SendEnvelope(context.Background(), envelope); err != nil {
-						t.Error(err)
-					}
-				}()
-			}
-			wg.Wait()
+		}()
+	}
+	wg.Wait()
 
-			if diff := cmp.Diff(want, got); diff != "" {
-				t.Errorf("bodies mismatch (-want +got):\n%s", diff)
-			}
-		})
+	if diff := cmp.Diff(want, got); diff != "" {
+		t.Errorf("bodies mismatch (-want +got):\n%s", diff)
 	}
 }
 

@@ -277,6 +277,7 @@ func NewClient(options ClientOptions) (*Client, error) {
 	if options.Dsn == "" {
 		options.Dsn = os.Getenv("BUGTRACK_DSN")
 	}
+	options.Dsn = resolveDSN(options.Dsn, os.Getenv("BUGTRACK_URL"), os.Getenv("BUGTRACK_KEY"))
 
 	if options.Release == "" {
 		options.Release = defaultRelease()

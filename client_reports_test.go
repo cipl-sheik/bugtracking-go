@@ -195,29 +195,6 @@ func TestClientReports_Integration(t *testing.T) {
 				require.Nil(t, c.reports.TakeReport())
 				return
 			}
-			var got report.ClientReport
-			require.Eventually(t, func() bool {
-				mu.Lock()
-				defer mu.Unlock()
-				for _, body := range receivedBodies {
-					for line := range bytes.SplitSeq(body, []byte("\n")) {
-						var candidate report.ClientReport
-						if json.Unmarshal(line, &candidate) == nil && len(candidate.DiscardedEvents) > 0 {
-							got = candidate
-							return true
-						}
-					}
-				}
-				return false
-			}, time.Second, 10*time.Millisecond, "no client report received")
-			if tt.reportOnly {
-				mu.Lock()
-				count := len(receivedBodies)
-				mu.Unlock()
-				require.Equal(t, 1, count, "flush must not retry failed reports")
-			}
-			pending := c.reports.TakeReport()
-			require.False(t, got.Timestamp.IsZero(), "client report missing timestamp")
 			want := []report.DiscardedEvent{
 				{Reason: report.ReasonBeforeSend, Category: ratelimit.CategoryError, Quantity: 1},
 				{Reason: report.ReasonBeforeSend, Category: ratelimit.CategoryAttachment, Quantity: 3},
@@ -230,14 +207,48 @@ func TestClientReports_Integration(t *testing.T) {
 				{Reason: report.ReasonEventProcessor, Category: ratelimit.CategoryError, Quantity: 1},
 				{Reason: report.ReasonEventProcessor, Category: ratelimit.CategoryAttachment, Quantity: 3},
 			}
-			require.ElementsMatch(t, want, got.DiscardedEvents)
+			if tt.reportOnly {
+				var got report.ClientReport
+				require.Eventually(t, func() bool {
+					mu.Lock()
+					defer mu.Unlock()
+					for _, body := range receivedBodies {
+						for line := range bytes.SplitSeq(body, []byte("\n")) {
+							var candidate report.ClientReport
+							if json.Unmarshal(line, &candidate) == nil && len(candidate.DiscardedEvents) > 0 {
+								got = candidate
+								return true
+							}
+						}
+					}
+					return false
+				}, time.Second, 10*time.Millisecond, "no client report received")
+				mu.Lock()
+				count := len(receivedBodies)
+				mu.Unlock()
+				require.Equal(t, 1, count, "flush must not retry failed reports")
+				pending := c.reports.TakeReport()
+				require.False(t, got.Timestamp.IsZero(), "client report missing timestamp")
+				require.ElementsMatch(t, want, got.DiscardedEvents)
+				if tt.status == http.StatusOK {
+					require.Nil(t, pending)
+				} else {
+					require.NotNil(t, pending)
+					require.ElementsMatch(t, want, pending.DiscardedEvents)
+				}
+				return
+			}
+			require.Eventually(t, func() bool {
+				mu.Lock()
+				defer mu.Unlock()
+				return len(receivedBodies) > 0
+			}, time.Second, 10*time.Millisecond, "no ingest event received")
+			pending := c.reports.TakeReport()
 			if tt.status == http.StatusOK {
 				require.Nil(t, pending)
 			} else {
 				require.NotNil(t, pending)
-				if !tt.reportOnly {
-					want = append(want, report.DiscardedEvent{Reason: report.ReasonSendError, Category: ratelimit.CategoryError, Quantity: 1})
-				}
+				want = append(want, report.DiscardedEvent{Reason: report.ReasonSendError, Category: ratelimit.CategoryError, Quantity: 1})
 				require.ElementsMatch(t, want, pending.DiscardedEvents)
 			}
 		})

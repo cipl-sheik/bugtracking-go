@@ -484,27 +484,38 @@ func (s *httpSender) send(ctx context.Context, envelope *protocol.Envelope, disc
 		discard.Record(s.recorder, report.ReasonRateLimitBackoff)
 		return
 	}
-	request, err := getBugTrackRequestFromEnvelope(ctx, s.dsn, envelope, !s.disableCompression)
+	requests, err := ingestRequestsFromEnvelope(ctx, s.dsn, envelope)
 	if err != nil {
 		debuglog.Printf("Failed to create request from envelope: %v", err)
 		discard.Record(s.recorder, report.ReasonInternalError)
 		return
 	}
-
 	identifier := util.EnvelopeIdentifier(envelope)
-	result, err := util.DoSendRequest(s.client, request, identifier)
-	if err != nil {
-		debuglog.Printf("HTTP request failed: %v", err)
-		discard.Record(s.recorder, report.ReasonNetworkError)
-		return
-	}
-	if result.IsSendError() {
-		discard.Record(s.recorder, report.ReasonSendError)
+	if len(requests) == 0 {
+		request, err := getBugTrackRequestFromEnvelope(ctx, s.dsn, envelope, !s.disableCompression)
+		if err != nil {
+			debuglog.Printf("Failed to create request from envelope: %v", err)
+			discard.Record(s.recorder, report.ReasonInternalError)
+			return
+		}
+		requests = []*http.Request{request}
 	}
 
-	s.mu.Lock()
-	s.limits.Merge(result.Limits)
-	s.mu.Unlock()
+	for _, request := range requests {
+		result, err := util.DoSendRequest(s.client, request, identifier)
+		if err != nil {
+			debuglog.Printf("HTTP request failed: %v", err)
+			discard.Record(s.recorder, report.ReasonNetworkError)
+			return
+		}
+		if result.IsSendError() {
+			discard.Record(s.recorder, report.ReasonSendError)
+		}
+
+		s.mu.Lock()
+		s.limits.Merge(result.Limits)
+		s.mu.Unlock()
+	}
 }
 
 func (s *httpSender) isRateLimited(category ratelimit.Category) bool {
