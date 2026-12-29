@@ -1,0 +1,29 @@
+module github.com/cipl-sheik/bugtrack-go/fiberv3
+
+go 1.26.0
+
+replace github.com/cipl-sheik/bugtrack-go => ../
+
+require (
+	github.com/cipl-sheik/bugtrack-go v1.0.0-beta.2
+	github.com/gofiber/fiber/v3 v3.3.0
+	github.com/gofiber/utils/v2 v2.0.6
+	github.com/google/go-cmp v0.7.0
+)
+
+require (
+	github.com/andybalholm/brotli v1.2.7 // indirect
+	github.com/gofiber/schema v1.7.1 // indirect
+	github.com/google/uuid v1.6.0 // indirect
+	github.com/klauspost/compress v1.20.2 // indirect
+	github.com/mattn/go-colorable v0.1.14 // indirect
+	github.com/mattn/go-isatty v0.0.22 // indirect
+	github.com/philhofer/fwd v1.2.0 // indirect
+	github.com/tinylib/msgp v1.6.4 // indirect
+	github.com/valyala/bytebufferpool v1.0.0 // indirect
+	github.com/valyala/fasthttp v1.71.0 // indirect
+	golang.org/x/crypto v0.60.0 // indirect
+	golang.org/x/net v0.64.0 // indirect
+	golang.org/x/sys v0.50.0 // indirect
+	golang.org/x/text v0.44.0 // indirect
+)

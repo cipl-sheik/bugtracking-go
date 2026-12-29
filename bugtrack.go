@@ -1,0 +1,150 @@
+package bugtrack
+
+import (
+	"context"
+	"time"
+
+	"github.com/cipl-sheik/bugtrack-go/internal/debuglog"
+)
+
+// The version of the SDK.
+const SDKVersion = "1.0.0-beta.2"
+
+// DefaultFlushTimeout is the default timeout used for flushing events.
+const DefaultFlushTimeout = 2 * time.Second
+
+// Init initializes the SDK with options. The returned error is non-nil if
+// options is invalid, for instance if a malformed DSN is provided.
+func Init(options ClientOptions) error {
+	client, err := NewClient(options)
+	if err != nil {
+		return err
+	}
+	setGlobalClient(client)
+	return nil
+}
+
+// AddBreadcrumb records a new breadcrumb using the scope and client carried
+// by ctx. The breadcrumb is dropped when ctx carries no scope.
+//
+// The total number of breadcrumbs that can be recorded are limited by the
+// configuration on the client.
+func AddBreadcrumb(ctx context.Context, breadcrumb *Breadcrumb, options ...BreadcrumbOption) {
+	scope := ScopeFromContext(ctx)
+	if scope == nil {
+		debuglog.Println("breadcrumb dropped: ctx carries no scope. Use WithScope to start one.")
+		return
+	}
+	scope.addBreadcrumb(ClientFromContext(ctx), breadcrumb, options)
+}
+
+// CaptureMessage captures an arbitrary message using the scope and client
+// carried by ctx.
+func CaptureMessage(ctx context.Context, message string, options ...CaptureOption) EventID {
+	return ClientFromContext(ctx).CaptureMessage(ctx, message, options...)
+}
+
+// CaptureError captures an error using the scope and client carried by
+// ctx.
+func CaptureError(ctx context.Context, err error, options ...CaptureOption) EventID {
+	return ClientFromContext(ctx).CaptureError(ctx, err, options...)
+}
+
+// CaptureException captures an error using the scope and client carried by
+// ctx.
+//
+// Deprecated: Use [CaptureError].
+func CaptureException(ctx context.Context, exception error, options ...CaptureOption) EventID {
+	return CaptureError(ctx, exception, options...)
+}
+
+// CaptureCheckIn captures a (cron) monitor check-in using the scope and client
+// carried by ctx.
+func CaptureCheckIn(ctx context.Context, checkIn *CheckIn, monitorConfig *MonitorConfig) EventID {
+	return ClientFromContext(ctx).CaptureCheckIn(ctx, checkIn, monitorConfig)
+}
+
+// WithMonitor runs fn and reports its outcome as check-ins for the cron
+// monitor identified by monitorSlug, using the scope and client carried by ctx.
+// fn receives a context with its own scope.
+//
+// An in_progress check-in carrying monitorConfig is sent before fn runs. When
+// monitorConfig is not nil, BugTrack creates the monitor if it does not exist,
+// or updates its configuration. After fn returns, an ok check-in is sent if
+// it returned nil, or an error check-in otherwise, along with the measured
+// duration. If fn panics, an error check-in is sent and the panic continues.
+//
+// The error returned by fn is returned unchanged.
+func WithMonitor(ctx context.Context, monitorSlug string, monitorConfig *MonitorConfig, fn func(ctx context.Context) error) error {
+	ctx, _ = WithScope(ctx)
+	checkInID := CaptureCheckIn(ctx, &CheckIn{
+		MonitorSlug: monitorSlug,
+		Status:      CheckInStatusInProgress,
+	}, monitorConfig)
+	start := time.Now()
+
+	status := CheckInStatusError
+	defer func() {
+		checkIn := &CheckIn{
+			ID:          checkInID,
+			MonitorSlug: monitorSlug,
+			Status:      status,
+			Duration:    time.Since(start),
+		}
+		CaptureCheckIn(ctx, checkIn, nil)
+	}()
+
+	err := fn(ctx)
+	if err == nil {
+		status = CheckInStatusOK
+	}
+	return err
+}
+
+// CaptureEvent captures an event using the scope and client carried by ctx.
+//
+// The event must already be assembled. Typically code would instead use
+// the utility methods like CaptureError. The return value is the
+// event ID. In case BugTrack is disabled or event was dropped, the return value is empty.
+func CaptureEvent(ctx context.Context, event *Event, options ...CaptureOption) EventID {
+	return ClientFromContext(ctx).CaptureEvent(ctx, event, options...)
+}
+
+// Recover captures a recovered panic value using the scope and client carried
+// by ctx. When recovered is nil, Recover invokes Go's built-in recover and must
+// itself be deferred.
+func Recover(ctx context.Context, recovered any, options ...CaptureOption) EventID {
+	if recovered == nil {
+		recovered = recover()
+	}
+	if recovered == nil {
+		return ""
+	}
+	return ClientFromContext(ctx).capturePanic(ctx, recovered, options...)
+}
+
+// Flush waits until the underlying Transport sends any buffered events
+// to the BugTrack server, blocking for at most the duration specified by the
+// context. It returns false if capture is disabled or the context is canceled
+// before the events are sent. In the latter case, some events may not be
+// delivered.
+//
+// Flush should be called before terminating the program to ensure no
+// events are unintentionally dropped.
+//
+// Avoid calling Flush indiscriminately after each call to CaptureEvent,
+// CaptureError, or CaptureMessage. To send events synchronously over the network,
+// configure the SDK to use HTTPSyncTransport during initialization with Init.
+func Flush(ctx context.Context) bool {
+	return ClientFromContext(ctx).Flush(ctx)
+}
+
+// LastEventID returns the last event ID captured in ctx's scope, or an empty
+// ID when ctx does not carry one.
+func LastEventID(ctx context.Context) EventID {
+	scope := ScopeFromContext(ctx)
+	if scope == nil {
+		return ""
+	}
+	return scope.lastEventIDSnapshot()
+}

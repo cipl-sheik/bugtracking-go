@@ -1,0 +1,164 @@
+package bugtrack
+
+import (
+	"bytes"
+	"encoding/json"
+	"testing"
+)
+
+func TestPropagationContextMarshalJSON(t *testing.T) {
+	v := NewPropagationContext()
+	b, err := json.Marshal(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if bytes.Contains(b, []byte("parent_span_id")) {
+		t.Fatalf("unwanted parent_span_id: %s", b)
+	}
+
+	v.ParentSpanID = SpanIDFromHex("b72fa28504b07285")
+	b2, err := json.Marshal(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Contains(b2, []byte("parent_span_id")) {
+		t.Fatalf("missing parent_span_id: %s", b)
+	}
+}
+
+func TestPropagationContextMap(t *testing.T) {
+	p := NewPropagationContext()
+	assertEqual(t,
+		p.contextMap(),
+		map[string]any{
+			"trace_id": p.TraceID,
+			"span_id":  p.SpanID,
+		},
+		"without parent span id")
+
+	p.ParentSpanID = SpanIDFromHex("b72fa28504b07285")
+	assertEqual(t,
+		p.contextMap(),
+		map[string]any{
+			"trace_id":       p.TraceID,
+			"span_id":        p.SpanID,
+			"parent_span_id": p.ParentSpanID,
+		},
+		"without praent span id")
+}
+
+func TestPropagationContextFromHeaders(t *testing.T) {
+	tests := []struct {
+		traceStr   string
+		baggageStr string
+		want       PropagationContext
+	}{
+		{
+			traceStr:   "abcdef0123456789abcdef0123456789-2222222222222222-1",
+			baggageStr: "bugtrack-trace_id=ABCDEF0123456789ABCDEF0123456789,bugtrack-release=upstream",
+			want: PropagationContext{
+				TraceID:      TraceIDFromHex("abcdef0123456789abcdef0123456789"),
+				ParentSpanID: SpanIDFromHex("2222222222222222"),
+				DynamicSamplingContext: DynamicSamplingContext{Frozen: true, Entries: map[string]string{
+					"trace_id": "ABCDEF0123456789ABCDEF0123456789", "release": "upstream", "sample_rand": "0.441289",
+				}},
+			},
+		},
+		{
+			// No bugtrack-trace or baggage => nothing to do, unfrozen DSC
+			traceStr:   "",
+			baggageStr: "",
+			want: PropagationContext{
+				DynamicSamplingContext: DynamicSamplingContext{
+					Frozen:  false,
+					Entries: nil,
+				},
+			},
+		},
+		{
+			// Third-party baggage => nothing to do, unfrozen DSC
+			traceStr:   "",
+			baggageStr: "other-vendor-key1=value1;value2, other-vendor-key2=value3",
+			want: PropagationContext{
+				DynamicSamplingContext: DynamicSamplingContext{
+					Frozen:  false,
+					Entries: nil,
+				},
+			},
+		},
+		{
+			// bugtrack-trace and no baggage => we should create a new DSC and freeze it
+			// immediately.
+			traceStr:   "bc6d53f15eb88f4320054569b8c553d4-b72fa28504b07285-1",
+			baggageStr: "",
+			want: PropagationContext{
+				TraceID:      TraceIDFromHex("bc6d53f15eb88f4320054569b8c553d4"),
+				ParentSpanID: SpanIDFromHex("b72fa28504b07285"),
+				DynamicSamplingContext: DynamicSamplingContext{
+					Frozen: true,
+				},
+			},
+		},
+		{
+			traceStr:   "bc6d53f15eb88f4320054569b8c553d4-b72fa28504b07285-1",
+			baggageStr: "bugtrack-trace_id=bc6d53f15eb88f4320054569b8c553d4,bugtrack-public_key=public,bugtrack-sample_rate=1",
+			want: PropagationContext{
+				TraceID:      TraceIDFromHex("bc6d53f15eb88f4320054569b8c553d4"),
+				ParentSpanID: SpanIDFromHex("b72fa28504b07285"),
+				DynamicSamplingContext: DynamicSamplingContext{
+					Frozen: true,
+					Entries: map[string]string{
+						"public_key":  "public",
+						"sample_rand": "0.375700",
+						"sample_rate": "1",
+						"trace_id":    "bc6d53f15eb88f4320054569b8c553d4",
+					},
+				},
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		p, err := PropagationContextFromHeaders(tt.traceStr, tt.baggageStr)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		if tt.want.TraceID != zeroTraceID && p.TraceID != tt.want.TraceID {
+			t.Errorf("got TraceID = %s, want %s", p.TraceID, tt.want.TraceID)
+		}
+
+		if p.TraceID == zeroTraceID {
+			t.Errorf("got TraceID = %s, want non-zero", p.TraceID)
+		}
+
+		if p.ParentSpanID != tt.want.ParentSpanID {
+			t.Errorf("got ParentSpanID = %s, want %s", p.ParentSpanID, tt.want.ParentSpanID)
+		}
+
+		if p.SpanID == zeroSpanID {
+			t.Errorf("got SpanID = %s, want non-zero", p.SpanID)
+		}
+
+		assertEqual(t, p.DynamicSamplingContext, tt.want.DynamicSamplingContext)
+	}
+}
+
+func TestPropagationContextFromHeadersMalformedBaggageRetainsTrace(t *testing.T) {
+	trace := "11111111111111111111111111111111-2222222222222222-1"
+	p, err := PropagationContextFromHeaders(trace, "not-valid")
+	if err == nil {
+		t.Fatal("expected malformed baggage error")
+	}
+	if got := p.TraceID.String(); got != "11111111111111111111111111111111" {
+		t.Fatalf("TraceID = %s", got)
+	}
+	if p.Sampled != SampledTrue || !p.DynamicSamplingContext.Frozen || p.DynamicSamplingContext.HasEntries() {
+		t.Fatalf("unexpected propagation context: %#v", p)
+	}
+
+	p, err = PropagationContextFromHeaders("", "not-valid")
+	if err == nil || p.TraceID == zeroTraceID {
+		t.Fatalf("malformed baggage without trace = (%#v, %v)", p, err)
+	}
+}

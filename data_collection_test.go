@@ -1,0 +1,151 @@
+package bugtrack
+
+import (
+	"testing"
+
+	"github.com/google/go-cmp/cmp"
+)
+
+func TestNewClientDataCollection(t *testing.T) {
+	t.Parallel()
+
+	specDefaults := DataCollection{
+		UserInfo:       new(true),
+		Cookies:        &KeyValueCollectionBehavior{Mode: CollectionDenyList},
+		HTTPHeaders:    &HeaderCollectionConfig{Request: &KeyValueCollectionBehavior{Mode: CollectionDenyList}, Response: &KeyValueCollectionBehavior{Mode: CollectionDenyList}},
+		HTTPBodies:     allBodyTypes(),
+		URLQueryParams: &KeyValueCollectionBehavior{Mode: CollectionDenyList},
+	}
+	legacyPrivacyDefaults := DataCollection{
+		UserInfo:       new(false),
+		Cookies:        &KeyValueCollectionBehavior{Mode: CollectionOff},
+		HTTPHeaders:    &HeaderCollectionConfig{Request: &KeyValueCollectionBehavior{Mode: CollectionDenyList}, Response: &KeyValueCollectionBehavior{Mode: CollectionDenyList}},
+		HTTPBodies:     []BodyType{},
+		URLQueryParams: &KeyValueCollectionBehavior{Mode: CollectionDenyList},
+		sensitiveTerms: extendedSensitiveTerms,
+	}
+
+	tests := []struct {
+		name    string
+		options ClientOptions
+		want    DataCollection
+	}{
+		{
+			name: "empty explicit config applies spec defaults",
+			options: ClientOptions{
+				Dsn:            "https://key@bugtrack.local/1",
+				DataCollection: &DataCollection{},
+			},
+			want: specDefaults,
+		},
+		{
+			name: "nil config collects no user-identifying data",
+			options: ClientOptions{
+				Dsn: "https://key@bugtrack.local/1",
+			},
+			want: legacyPrivacyDefaults,
+		},
+		{
+			name: "zero-value key-value behaviors use default deny list",
+			options: ClientOptions{
+				Dsn: "https://key@bugtrack.local/1",
+				DataCollection: &DataCollection{
+					Cookies:        &KeyValueCollectionBehavior{},
+					HTTPHeaders:    &HeaderCollectionConfig{Request: &KeyValueCollectionBehavior{}, Response: &KeyValueCollectionBehavior{}},
+					URLQueryParams: &KeyValueCollectionBehavior{},
+				},
+			},
+			want: specDefaults,
+		},
+		{
+			name: "explicit overrides are preserved and missing fields default",
+			options: ClientOptions{
+				Dsn: "https://key@bugtrack.local/1",
+				DataCollection: &DataCollection{
+					UserInfo:    new(false),
+					Cookies:     &KeyValueCollectionBehavior{Mode: CollectionAllowList, Terms: []string{"session_id"}},
+					HTTPHeaders: &HeaderCollectionConfig{Request: &KeyValueCollectionBehavior{Mode: CollectionAllowList, Terms: []string{"x-request-id"}}},
+					HTTPBodies:  []BodyType{},
+				},
+			},
+			want: DataCollection{
+				UserInfo:       new(false),
+				Cookies:        &KeyValueCollectionBehavior{Mode: CollectionAllowList, Terms: []string{"session_id"}},
+				HTTPHeaders:    &HeaderCollectionConfig{Request: &KeyValueCollectionBehavior{Mode: CollectionAllowList, Terms: []string{"x-request-id"}}, Response: &KeyValueCollectionBehavior{Mode: CollectionDenyList}},
+				HTTPBodies:     []BodyType{},
+				URLQueryParams: &KeyValueCollectionBehavior{Mode: CollectionDenyList},
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			client, err := NewClient(tt.options)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			if diff := cmp.Diff(tt.want, client.GetDataCollection(), cmp.AllowUnexported(DataCollection{})); diff != "" {
+				t.Errorf("client data collection mismatch (-want +got):\n%s", diff)
+			}
+		})
+	}
+}
+
+func TestNewClientDataCollectionSnapshotting(t *testing.T) {
+	t.Parallel()
+
+	input := &DataCollection{
+		UserInfo:   new(false),
+		Cookies:    &KeyValueCollectionBehavior{Mode: CollectionAllowList, Terms: []string{"session_id"}},
+		HTTPBodies: []BodyType{BodyIncomingRequest},
+	}
+	client, err := NewClient(ClientOptions{
+		Dsn:            "https://key@bugtrack.local/1",
+		DataCollection: input,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	*input.UserInfo = true
+	input.Cookies.Mode = CollectionOff
+	input.Cookies.Terms[0] = "changed"
+	input.HTTPBodies[0] = BodyIncomingResponse
+
+	returned := client.GetDataCollection()
+	*returned.UserInfo = true
+	returned.Cookies.Mode = CollectionOff
+	returned.Cookies.Terms[0] = "changed"
+	returned.HTTPHeaders.Request.Mode = CollectionAllowList
+	returned.HTTPBodies[0] = BodyIncomingResponse
+	returned.URLQueryParams.Mode = CollectionOff
+
+	want := DataCollection{
+		UserInfo:       new(false),
+		Cookies:        &KeyValueCollectionBehavior{Mode: CollectionAllowList, Terms: []string{"session_id"}},
+		HTTPHeaders:    &HeaderCollectionConfig{Request: &KeyValueCollectionBehavior{Mode: CollectionDenyList}, Response: &KeyValueCollectionBehavior{Mode: CollectionDenyList}},
+		HTTPBodies:     []BodyType{BodyIncomingRequest},
+		URLQueryParams: &KeyValueCollectionBehavior{Mode: CollectionDenyList},
+	}
+
+	if diff := cmp.Diff(want, client.GetDataCollection(), cmp.AllowUnexported(DataCollection{})); diff != "" {
+		t.Errorf("client data collection should be snapshotted (-want +got):\n%s", diff)
+	}
+}
+
+func TestNewClientLegacyDataCollectionSensitiveTerms(t *testing.T) {
+	t.Parallel()
+
+	client, err := NewClient(ClientOptions{Dsn: "https://key@bugtrack.local/1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	got := client.GetDataCollection()
+	if diff := cmp.Diff(extendedSensitiveTerms, got.sensitiveTerms); diff != "" {
+		t.Errorf("sensitiveTerms mismatch (-want +got):\n%s", diff)
+	}
+}

@@ -1,0 +1,278 @@
+package bugtrack
+
+import (
+	"context"
+	"fmt"
+	"runtime"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/cipl-sheik/bugtrack-go/attribute"
+	"github.com/cipl-sheik/bugtrack-go/internal/testutils"
+)
+
+const (
+	loggingGoroutines = 50
+	loggingIterations = 100
+)
+
+type CtxKey int
+
+func TestLoggingRaceConditions(t *testing.T) {
+	testCases := []struct {
+		name    string
+		timeout time.Duration
+		testFn  func(*testing.T)
+	}{
+		{
+			name:    "ConcurrentLoggerSetAttributes",
+			timeout: 5 * time.Second,
+			testFn:  testConcurrentLoggerSetAttributes,
+		},
+		{
+			name:    "ConcurrentLogEmission",
+			timeout: 5 * time.Second,
+			testFn:  testConcurrentLogEmission,
+		},
+		{
+			name:    "ConcurrentLoggerCreationAndUsage",
+			timeout: testutils.FlushTimeout(),
+			testFn:  testConcurrentLoggerCreationAndUsage,
+		},
+		{
+			name:    "ConcurrentLogWithSpanOperations",
+			timeout: 5 * time.Second,
+			testFn:  testConcurrentLogWithSpanOperations,
+		},
+	}
+
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			timeout := time.After(tc.timeout)
+			done := make(chan bool)
+
+			go func() {
+				defer func() {
+					if r := recover(); r != nil {
+						t.Errorf("Test %s panicked: %v", tc.name, r)
+					}
+					done <- true
+				}()
+				tc.testFn(t)
+			}()
+
+			select {
+			case <-timeout:
+				t.Fatalf("Test %s didn't finish in time (timeout: %v) - likely deadlock", tc.name, tc.timeout)
+			case <-done:
+				t.Logf("Test %s completed successfully", tc.name)
+			}
+		})
+	}
+}
+
+func testConcurrentLoggerSetAttributes(_ *testing.T) {
+	client, _ := NewClient(ClientOptions{
+		Dsn:       testDsn,
+		Transport: &MockTransport{},
+	})
+	ctx, _ := WithScope(context.Background())
+	ctx = ContextWithClient(ctx, client)
+
+	logger := NewLogger(ctx)
+
+	var wg sync.WaitGroup
+
+	for i := range loggingGoroutines / 2 {
+		wg.Add(1)
+		go func(id int) {
+			defer wg.Done()
+			for j := range loggingIterations {
+				attrs := []attribute.Builder{
+					attribute.String(fmt.Sprintf("attr-string-%d", id), fmt.Sprintf("value-%d-%d", id, j)),
+					attribute.Int64(fmt.Sprintf("attr-int-%d", id), int64(id*j)),
+					attribute.Float64(fmt.Sprintf("attr-float-%d", id), float64(id)+float64(j)*0.1),
+					attribute.Bool(fmt.Sprintf("attr-bool-%d", id), j%2 == 0),
+				}
+				logger.SetAttributes(attrs...)
+				runtime.Gosched()
+			}
+		}(i)
+	}
+
+	for i := range loggingGoroutines / 2 {
+		wg.Add(1)
+		go func(id int) {
+			defer wg.Done()
+			for j := range loggingIterations {
+				logger.Info().
+					String("worker_id", fmt.Sprintf("%d", id)).
+					Int("iteration", j).
+					Emit("Concurrent log message from worker", id)
+				runtime.Gosched()
+			}
+		}(i)
+	}
+
+	wg.Wait()
+}
+
+func testConcurrentLogEmission(_ *testing.T) {
+	client, _ := NewClient(ClientOptions{
+		Dsn:       testDsn,
+		Transport: &MockTransport{},
+	})
+	ctx, _ := WithScope(context.Background())
+	ctx = ContextWithClient(ctx, client)
+
+	var wg sync.WaitGroup
+
+	for i := range loggingGoroutines {
+		wg.Add(1)
+		go func(id int) {
+			defer wg.Done()
+			logger := NewLogger(ctx)
+
+			for range loggingIterations / 5 {
+				var localWg sync.WaitGroup
+
+				localWg.Go(func() {
+					logger.Trace().
+						String("operation", "trace").
+						Int("worker", id).
+						Emitf("Trace message from worker %d", id)
+				})
+
+				localWg.Go(func() {
+					logger.Debug().
+						String("operation", "debug").
+						Int("worker", id).
+						Emitf("Debug message from worker %d", id)
+				})
+
+				localWg.Go(func() {
+					logger.Info().
+						String("operation", "info").
+						Int("worker", id).
+						Emitf("Info message from worker %d", id)
+				})
+
+				localWg.Go(func() {
+					logger.Warn().
+						String("operation", "warn").
+						Int("worker", id).
+						Emitf("Warning message from worker %d", id)
+				})
+
+				localWg.Go(func() {
+					logger.Error().
+						String("operation", "error").
+						Int("worker", id).
+						Emitf("Error message from worker %d", id)
+				})
+
+				localWg.Wait()
+				runtime.Gosched()
+			}
+		}(i)
+	}
+
+	wg.Wait()
+}
+
+func testConcurrentLoggerCreationAndUsage(_ *testing.T) {
+	client, _ := NewClient(ClientOptions{
+		Dsn:       testDsn,
+		Transport: &MockTransport{},
+	})
+	baseCtx, _ := WithScope(context.Background())
+	baseCtx = ContextWithClient(baseCtx, client)
+
+	var wg sync.WaitGroup
+
+	for i := range loggingGoroutines {
+		wg.Add(1)
+		go func(id int) {
+			defer wg.Done()
+			for j := range loggingIterations / 20 {
+				ctx := context.WithValue(baseCtx, CtxKey(1), id)
+
+				logger := NewLogger(ctx)
+
+				var localWg sync.WaitGroup
+
+				localWg.Go(func() {
+					logger.SetAttributes(
+						attribute.String("creation_worker", fmt.Sprintf("%d", id)),
+						attribute.Int64("creation_iteration", int64(j)),
+					)
+				})
+
+				localWg.Go(func() {
+					logger.Info().
+						String("immediate_usage", "true").
+						Emitf("Logger created and used immediately by worker %d", id)
+				})
+
+				localWg.Wait()
+				runtime.Gosched()
+			}
+		}(i)
+	}
+
+	wg.Wait()
+}
+
+func testConcurrentLogWithSpanOperations(_ *testing.T) {
+	client, _ := NewClient(ClientOptions{
+		Dsn:              testDsn,
+		TracesSampleRate: new(1.0),
+		Transport:        &MockTransport{},
+	})
+	ctx, _ := WithScope(context.Background())
+	ctx = ContextWithClient(ctx, client)
+
+	var wg sync.WaitGroup
+
+	for i := range loggingGoroutines {
+		wg.Add(1)
+		go func(id int) {
+			defer wg.Done()
+			for j := range loggingIterations / 20 {
+				transactionCtx, transaction := StartSpan(ctx, fmt.Sprintf("log-transaction-%d", id))
+				spanCtx, span := StartSpan(transactionCtx, fmt.Sprintf("log-span-%d", id))
+
+				logger := NewLogger(spanCtx)
+
+				var localWg sync.WaitGroup
+
+				localWg.Go(func() {
+					span.SetTag("worker_id", fmt.Sprintf("%d", id))
+					span.SetData("iteration", j)
+				})
+
+				localWg.Go(func() {
+					logger.SetAttributes(
+						attribute.String("span_operation", span.Op),
+						attribute.String("trace_id", span.TraceID.String()),
+					)
+				})
+
+				localWg.Go(func() {
+					logger.Info().
+						String("span_context", "active").
+						String("span_id", span.SpanID.String()).
+						Emitf("Log within span from worker %d", id)
+				})
+
+				localWg.Wait()
+				span.Finish()
+				transaction.Finish()
+				runtime.Gosched()
+			}
+		}(i)
+	}
+
+	wg.Wait()
+}

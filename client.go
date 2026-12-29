@@ -1,437 +1,926 @@
 package bugtrack
 
 import (
-	"bytes"
+	"cmp"
 	"context"
-	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
+	"math/rand/v2"
 	"net/http"
-	"net/url"
 	"os"
-	"runtime"
+	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
+
+	"github.com/cipl-sheik/bugtrack-go/internal/debug"
+	"github.com/cipl-sheik/bugtrack-go/internal/debuglog"
+	"github.com/cipl-sheik/bugtrack-go/internal/ratelimit"
+	"github.com/cipl-sheik/bugtrack-go/internal/telemetry"
+	"github.com/cipl-sheik/bugtrack-go/protocol"
+	"github.com/cipl-sheik/bugtrack-go/report"
 )
 
-// Options configures a Client. Set DSN, or set both Endpoint and APIKey.
-type Options struct {
-	// DSN is http(s)://btk_<prefix>_<secret>@host[:port]/<projectID>
-	// or http(s)://<prefix>:<secret>@host[:port]/<projectID>.
-	// When DSN is set, Endpoint and APIKey are ignored.
-	DSN string
+// The identifier of the SDK.
+const sdkIdentifier = "bugtrack.go"
 
-	// Endpoint is the API origin, for example http://127.0.0.1:8080.
-	// APIKey is the project key btk_<prefix>_<secret>.
-	Endpoint string
-	APIKey   string
+const (
+	// maxErrorDepth is the maximum number of errors reported in a chain of errors.
+	// This protects the SDK from an arbitrarily long chain of wrapped errors.
+	//
+	// An additional consideration is that arguably reporting a long chain of errors
+	// is of little use when debugging production errors with BugTrack. The BugTrack UI
+	// is not optimized for long chains either. The top-level error together with a
+	// stack trace is often the most useful information.
+	maxErrorDepth = 100
 
-	// Environment defaults to production. Release is sent when set.
-	Environment string
-	Release     string
+	// defaultMaxSpans limits the default number of recorded spans per transaction. The limit is
+	// meant to bound memory usage and prevent too large transaction events that
+	// would be rejected by BugTrack.
+	defaultMaxSpans = 1000
 
-	// ServerName defaults to the machine hostname.
+	// defaultMaxBreadcrumbs is the default maximum number of breadcrumbs added to
+	// an event. Can be overwritten with the MaxBreadcrumbs option.
+	defaultMaxBreadcrumbs = 100
+)
+
+// defaultTraceIgnoreStatusCodes is the default of the TraceIgnoreStatusCodes option.
+// See https://develop.bugtrack.local/sdk/telemetry/traces/#traceignorestatuscodes
+var defaultTraceIgnoreStatusCodes = [][]int{{301, 303}, {305, 399}, {401, 404}}
+
+// hostname is the host name reported by the kernel. It is precomputed once to
+// avoid syscalls when capturing events.
+//
+// The error is ignored because retrieving the host name is best-effort. If the
+// error is non-nil, there is nothing to do other than retrying. We choose not
+// to retry for now.
+var hostname, _ = os.Hostname()
+
+// DebugLogger is an instance of log.Logger that is used to provide debug information about running BugTrack Client
+// can be enabled by either using debuglog.SetOutput directly or with Debug client option.
+var DebugLogger = debuglog.GetLogger()
+
+// EventProcessor is a function that processes an event.
+// Event processors are used to change an event before it is sent to BugTrack.
+type EventProcessor func(event *Event, hint *EventHint) *Event
+
+// externalContextTraceResolver extracts trace/span IDs and sampling from an external context source.
+//
+// This is currently a workaround for extracting trace information from OTel SpanContext without
+// needing the otel dependency on the root package.
+type externalContextTraceResolver interface {
+	ResolveTraceContext(context.Context) (TraceID, SpanID, Sampled, bool)
+}
+
+// Integration allows for registering a functions that modify or discard captured events.
+type Integration interface {
+	Name() string
+	SetupOnce(client *Client)
+}
+
+// ClientOptions that configures a SDK Client.
+type ClientOptions struct {
+	// The DSN to use. If the DSN is not set, the client is effectively
+	// disabled.
+	Dsn string
+	// In debug mode, diagnostic information is written to DebugWriter, which
+	// defaults to stderr. The BUGTRACK_DEBUG environment variable also enables it,
+	// even when Debug is false.
+	Debug bool
+	// Configures whether SDK should generate and attach stacktraces to pure
+	// capture message calls.
+	AttachStacktrace bool
+	// The sample rate for event submission in the range [0.0, 1.0]. Defaults
+	// to the BUGTRACK_SAMPLE_RATE environment variable, else all events are sent.
+	SampleRate *float64
+	// The sample rate for sampling traces in the range [0.0, 1.0]. Tracing is
+	// enabled when this or TracesSampler is set. When neither is, it defaults to
+	// the BUGTRACK_TRACES_SAMPLE_RATE environment variable.
+	TracesSampleRate *float64
+	// Used to customize the sampling of traces, overrides TracesSampleRate.
+	TracesSampler TracesSampler
+	// Control with URLs trace propagation should be enabled. Does not support regex patterns.
+	TracePropagationTargets []string
+	// PropagateTraceparent is used to control whether the W3C Trace Context HTTP traceparent header
+	// is propagated on outgoing http requests.
+	PropagateTraceparent bool
+	// StrictTraceContinuation is used to control trace continuation from 3rd party services that happen to be
+	// instrumented by BugTrack.
+	//
+	// Enabling the option means that the SDK will require the org ids from baggage to match for continuing the trace.
+	StrictTraceContinuation bool
+	// OrgID configures the orgID used for trace propagation and features like StrictTraceContinuation.
+	//
+	// In most cases the orgID is already parsed from the DSN. This option should be used when non-standard BugTrack DSNs
+	// are used, such as self-hosted or when using a local Relay.
+	OrgID uint64
+	// List of regexp strings that will be used to match against event's message
+	// and if applicable, caught errors type and value.
+	// If the match is found, then a whole event will be dropped.
+	IgnoreErrors []string
+	// List of regexp strings that will be used to match against a transaction's
+	// name.  If a match is found, then the transaction  will be dropped.
+	IgnoreTransactions []string
+	// DataCollection configures what data the SDK collects automatically. All fields are optional. By default
+	// the SDK collects rich context for debugging while scrubbing sensitive values.
+	//
+	// See https://docs.bugtrack.local/platforms/go/configuration/options/#DataCollection
+	DataCollection *DataCollection
+	// BeforeSend is called before error events are sent to BugTrack.
+	// You can use it to mutate the event or return nil to discard it.
+	BeforeSend func(event *Event, hint *EventHint) *Event
+	// BeforeSendLong is called before log events are sent to BugTrack.
+	// You can use it to mutate the log event or return nil to discard it. Do not modify the log after returning it.
+	BeforeSendLog func(event *Log) *Log
+	// BeforeSendTransaction is called before transactions are sent to BugTrack.
+	// Use it to mutate the transaction or return nil to discard the transaction.
+	BeforeSendTransaction func(transaction *Transaction, hint *EventHint) *Transaction
+	// Before breadcrumb add callback.
+	BeforeBreadcrumb func(breadcrumb *Breadcrumb, hint BreadcrumbHint) *Breadcrumb
+	// BeforeSendMetric is called before metric events are sent to BugTrack.
+	// You can use it to mutate the metric or return nil to discard it. Do not modify the metric after returning it.
+	BeforeSendMetric func(metric *Metric) *Metric
+	// Integrations to be installed on the current Client, receives default
+	// integrations.
+	Integrations func([]Integration) []Integration
+	// io.Writer implementation that should be used with the Debug mode.
+	DebugWriter io.Writer
+	// The transport to use. Defaults to HTTPTransport.
+	Transport Transport
+	// The server name to be reported.
 	ServerName string
-
-	// Timeout bounds each ingest attempt. It defaults to 2 seconds.
-	Timeout time.Duration
-
-	// HTTPClient replaces the default client when set. Leave Timeout at 0
-	// unless it is at least Options.Timeout. Redirects on a custom client can
-	// forward the API key; the default client does not follow redirects.
+	// The release to be sent with events.
+	//
+	// Some BugTrack features are built around releases, and, thus, reporting
+	// events with a non-empty release improves the product experience. See
+	// https://docs.bugtrack.local/product/releases/.
+	//
+	// If Release is not set, the SDK will try to derive a default value
+	// from environment variables or the Git repository in the working
+	// directory.
+	//
+	// If you distribute a compiled binary, it is recommended to set the
+	// Release value explicitly at build time. As an example, you can use:
+	//
+	// 	go build -ldflags='-X main.release=VALUE'
+	//
+	// That will set the value of a predeclared variable 'release' in the
+	// 'main' package to 'VALUE'. Then, use that variable when initializing
+	// the SDK:
+	//
+	// 	bugtrack.Init(ClientOptions{Release: release})
+	//
+	// See https://golang.org/cmd/go/ and https://golang.org/cmd/link/ for
+	// the official documentation of -ldflags and -X, respectively.
+	Release string
+	// The dist to be sent with events.
+	Dist string
+	// The environment to be sent with events.
+	Environment string
+	// Maximum number of breadcrumbs
+	// when MaxBreadcrumbs is negative then ignore breadcrumbs.
+	MaxBreadcrumbs int
+	// Maximum number of spans.
+	//
+	// See https://develop.bugtrack.local/sdk/envelopes/#size-limits for size limits
+	// applied during event ingestion. Events that exceed these limits might get dropped.
+	MaxSpans int
+	// HTTPClient is the client the built-in transports send with. The default
+	// client reads its proxy from the environment.
 	HTTPClient *http.Client
+	// DisableCompression sends envelopes from the built-in transports without gzip.
+	DisableCompression bool
+	// MaxErrorDepth is the maximum number of errors reported in a chain of errors.
+	// This protects the SDK from an arbitrarily long chain of wrapped errors.
+	//
+	// An additional consideration is that arguably reporting a long chain of errors
+	// is of little use when debugging production errors with BugTrack. The BugTrack UI
+	// is not optimized for long chains either. The top-level error together with a
+	// stack trace is often the most useful information.
+	MaxErrorDepth int
+	// Default event tags. These are overridden by tags set on a scope.
+	Tags map[string]string
+	// DisableClientReports controls when client reports should be emitted.
+	DisableClientReports bool
+	// TraceIgnoreStatusCodes is a list of HTTP status codes that should not be traced.
+	// Each element can be either:
+	// - A single-element slice [code] for a specific status code
+	// - A two-element slice [min, max] for a range of status codes (inclusive)
+	// When an HTTP request results in a status code that matches any of these codes or ranges,
+	// the transaction will not be sent to BugTrack.
+	//
+	// Examples:
+	//   [][]int{{404}}                           // ignore only status code 404
+	//   [][]int{{400, 405}}                     // ignore status codes 400-405
+	//   [][]int{{404}, {500}}                   // ignore status codes 404 and 500
+	//   [][]int{{404}, {400, 405}, {500, 599}}  // ignore 404, range 400-405, and range 500-599
+	//
+	// By default, this ignores the status codes 301-303, 305-399 and 401-404.
+	//
+	// IMPORTANT: to not ignore any status codes, the option should be an empty slice and not nil. The nil option is
+	// used for the default ignores.
+	TraceIgnoreStatusCodes [][]int
 
-	// ReportErrors receives the final ingest failure when Capture returns an
-	// error. Context cancellation is not reported. The hook must not panic.
-	ReportErrors func(error)
+	// recorder carries the client's loss accounting into the built-in transports.
+	recorder *report.Aggregator
+	// httpTransport is set by BUGTRACKGODEBUG to dump or trace requests.
+	httpTransport http.RoundTripper
+	// syncDelivery is set by synchronous transports during Configure, which
+	// wrappers forward, so wrapped transports are detected too.
+	syncDelivery *bool
 }
 
-// Client sends events to a BugTrack ingest API.
+func (o *ClientOptions) tracingEnabled() bool {
+	return o.TracesSampleRate != nil || o.TracesSampler != nil
+}
+
+// Client processes telemetry captured through the SDK.
+// It must be created with NewClient.
 type Client struct {
-	ingestURL   string
-	apiKey      string
-	environment string
-	release     string
-	serverName  string
-	timeout     time.Duration
-	http        *http.Client
-	report      func(error)
+	mu                    sync.RWMutex
+	disabled              bool
+	options               ClientOptions
+	dsn                   *protocol.Dsn
+	eventProcessors       []EventProcessor
+	integrations          []Integration
+	externalTraceResolver externalContextTraceResolver
+	modules               func() []byte // encoded module list, set by the Modules integration
+	transactionProcessors []func(*Transaction) *Transaction
+	sdkIdentifier         string
+	sdkVersion            string
+	transport             Transport
+	syncDelivery          bool
+	telemetryProcessor    *telemetry.Processor
+	reports               *report.Aggregator
 }
 
-// New validates options and returns a client. It does not contact the API.
-func New(opts Options) (*Client, error) {
-	endpoint, apiKey, err := resolveOptions(opts)
-	if err != nil {
-		return nil, err
+// NewClient creates and returns an instance of Client configured using
+// ClientOptions.
+//
+// Most users will not create clients directly. Instead, initialize the SDK with
+// Init and use the package-level capture functions. Server applications should
+// pass an isolated request context to those functions.
+func NewClient(options ClientOptions) (*Client, error) {
+	if !options.Debug {
+		options.Debug, _ = strconv.ParseBool(os.Getenv("BUGTRACK_DEBUG"))
 	}
-	timeout := opts.Timeout
-	if timeout <= 0 {
-		timeout = 2 * time.Second
+
+	if options.Debug {
+		debugWriter := options.DebugWriter
+		if debugWriter == nil {
+			debugWriter = os.Stderr
+		}
+		debuglog.SetOutput(debugWriter)
 	}
-	env := strings.TrimSpace(opts.Environment)
-	if env == "" {
-		env = "production"
+
+	if options.Dsn == "" {
+		options.Dsn = os.Getenv("BUGTRACK_DSN")
 	}
-	serverName := strings.TrimSpace(opts.ServerName)
-	if serverName == "" {
-		if host, hostErr := os.Hostname(); hostErr == nil {
-			serverName = strings.TrimSpace(host)
+
+	if options.Release == "" {
+		options.Release = defaultRelease()
+	}
+
+	if options.Environment == "" {
+		options.Environment = os.Getenv("BUGTRACK_ENVIRONMENT")
+	}
+
+	if options.SampleRate == nil {
+		options.SampleRate = sampleRateFromEnv("BUGTRACK_SAMPLE_RATE")
+	}
+
+	if options.TracesSampleRate == nil && options.TracesSampler == nil {
+		options.TracesSampleRate = sampleRateFromEnv("BUGTRACK_TRACES_SAMPLE_RATE")
+	}
+
+	if options.MaxErrorDepth == 0 {
+		options.MaxErrorDepth = maxErrorDepth
+	}
+
+	if options.MaxSpans == 0 {
+		options.MaxSpans = defaultMaxSpans
+	}
+
+	if options.TraceIgnoreStatusCodes == nil {
+		options.TraceIgnoreStatusCodes = defaultTraceIgnoreStatusCodes
+	}
+
+	resolvedDataCollection := snapshotDataCollection(options.DataCollection)
+	options.DataCollection = cloneDataCollection(&resolvedDataCollection)
+	options.SampleRate, options.TracesSampleRate = copyOf(options.SampleRate), copyOf(options.TracesSampleRate)
+
+	// BUGTRACKGODEBUG is a comma-separated list of key=value pairs (similar
+	// to GODEBUG). It is not a supported feature: recognized debug options
+	// may change any time.
+	//
+	// The intended public is SDK developers. It is orthogonal to
+	// options.Debug, which is also available for SDK users.
+	dbg := strings.Split(os.Getenv("BUGTRACKGODEBUG"), ",")
+	// dbgOpt returns true when the given debug option is enabled, for
+	// example BUGTRACKGODEBUG=someopt=1.
+	dbgOpt := func(opt string) bool {
+		return slices.Contains(dbg, opt+"=1")
+	}
+	if dbgOpt("httpdump") || dbgOpt("httptrace") {
+		options.httpTransport = &debug.Transport{
+			RoundTripper: http.DefaultTransport,
+			Output:       os.Stderr,
+			Dump:         dbgOpt("httpdump"),
+			Trace:        dbgOpt("httptrace"),
 		}
 	}
-	hc := opts.HTTPClient
-	if hc == nil {
-		hc = &http.Client{
-			Timeout: timeout,
-			CheckRedirect: func(*http.Request, []*http.Request) error {
-				return http.ErrUseLastResponse
-			},
+
+	var dsn *protocol.Dsn
+	if options.Dsn != "" {
+		var err error
+		dsn, err = protocol.NewDsn(options.Dsn)
+		if err != nil {
+			return nil, err
 		}
 	}
-	return &Client{
-		ingestURL:   endpoint + "/api/v1/ingest",
-		apiKey:      apiKey,
-		environment: env,
-		release:     strings.TrimSpace(opts.Release),
-		serverName:  serverName,
-		timeout:     timeout,
-		http:        hc,
-		report:      opts.ReportErrors,
-	}, nil
+
+	client := Client{
+		options:       options,
+		dsn:           dsn,
+		sdkIdentifier: sdkIdentifier,
+		sdkVersion:    SDKVersion,
+	}
+
+	if !options.DisableClientReports {
+		client.reports = report.NewAggregator()
+	}
+
+	client.setupTransport()
+	client.setupTelemetryProcessor()
+	client.setupIntegrations()
+	if options.OrgID != 0 && client.dsn != nil {
+		client.dsn.SetOrgID(options.OrgID)
+	}
+
+	return &client, nil
 }
 
-// EventOption adds context to a single event.
-type EventOption func(*eventMeta)
+var noopClient = &Client{
+	disabled: true,
+	options: ClientOptions{
+		MaxErrorDepth:          maxErrorDepth,
+		MaxSpans:               defaultMaxSpans,
+		TraceIgnoreStatusCodes: defaultTraceIgnoreStatusCodes,
+		DataCollection:         &DataCollection{},
+	},
+	sdkIdentifier: sdkIdentifier,
+	sdkVersion:    SDKVersion,
+	transport:     new(noopTransport),
+}
 
-// WithLevel overrides the default level (error, fatal, or info).
-func WithLevel(level string) EventOption {
-	return func(m *eventMeta) {
-		m.level = strings.TrimSpace(level)
+// NewNoopClient returns the shared client that safely discards telemetry.
+// Its mutating methods have no effect.
+func NewNoopClient() *Client {
+	return noopClient
+}
+
+// IsEnabled reports whether the client processes captured telemetry.
+//
+// It returns false for a nil receiver and for clients returned by
+// NewNoopClient. A client can be enabled while using a transport that discards
+// telemetry, such as a client configured with an empty DSN.
+func (client *Client) IsEnabled() bool {
+	return client != nil && !client.disabled
+}
+
+// normalizeClient returns client, or the shared no-op client when client is
+// nil.
+func normalizeClient(client *Client) *Client {
+	if client == nil {
+		return noopClient
+	}
+	return client
+}
+
+func (client *Client) setupTransport() {
+	client.options.recorder = client.reports
+	opts := client.options
+	opts.syncDelivery = &client.syncDelivery
+	transport := opts.Transport
+	if transport == nil {
+		if opts.Dsn == "" {
+			transport = newNoopTransport()
+		} else {
+			transport = NewHTTPTransport()
+		}
+	}
+	transport.Configure(opts)
+	client.transport = transport
+}
+
+func (client *Client) sdkInfo() *protocol.SdkInfo {
+	return &protocol.SdkInfo{
+		Name:         client.GetSDKIdentifier(),
+		Version:      SDKVersion,
+		Integrations: client.listIntegrations(),
+		Packages: []SdkPackage{{
+			Name:    "bugtrack-go",
+			Version: SDKVersion,
+		}},
 	}
 }
 
-// WithTransaction sets the transaction name, usually "GET /orders/:id".
-func WithTransaction(name string) EventOption {
-	return func(m *eventMeta) {
-		m.transaction = strings.TrimSpace(name)
+func (client *Client) setupTelemetryProcessor() {
+	buffers := map[ratelimit.Category]telemetry.Buffer[telemetry.Item]{
+		ratelimit.CategoryLog:         telemetry.NewRingBuffer[telemetry.Item](ratelimit.CategoryLog, 10*100, telemetry.OverflowPolicyDropOldest, 100, 5*time.Second, client.reports),
+		ratelimit.CategoryTraceMetric: telemetry.NewRingBuffer[telemetry.Item](ratelimit.CategoryTraceMetric, 10*100, telemetry.OverflowPolicyDropOldest, 100, 5*time.Second, client.reports),
 	}
+	// Synchronous transports send events inline, so these categories get no buffer.
+	if !client.syncDelivery {
+		buffers[ratelimit.CategoryError] = telemetry.NewRingBuffer[telemetry.Item](ratelimit.CategoryError, 100, telemetry.OverflowPolicyDropOldest, 1, 0, client.reports)
+		buffers[ratelimit.CategoryTransaction] = telemetry.NewRingBuffer[telemetry.Item](ratelimit.CategoryTransaction, 1000, telemetry.OverflowPolicyDropOldest, 1, 0, client.reports)
+		buffers[ratelimit.CategoryMonitor] = telemetry.NewRingBuffer[telemetry.Item](ratelimit.CategoryMonitor, 100, telemetry.OverflowPolicyDropOldest, 1, 0, client.reports)
+	}
+
+	client.telemetryProcessor = telemetry.NewProcessor(buffers, client.transport, client.dsn, client.sdkInfo, client.reports)
 }
 
-// WithTag adds one tag. Empty keys are dropped. At most 64 tags are sent.
-func WithTag(key, value string) EventOption {
-	return func(m *eventMeta) {
-		if m.tags == nil {
-			m.tags = make(map[string]string)
-		}
-		m.tags[key] = value
+func (client *Client) setupIntegrations() {
+	integrations := []Integration{
+		new(environmentIntegration),
+		new(modulesIntegration),
+		new(ignoreErrorsIntegration),
+		new(ignoreTransactionsIntegration),
+		new(globalTagsIntegration),
 	}
+
+	if client.options.Integrations != nil {
+		integrations = client.options.Integrations(integrations)
+	}
+
+	for _, integration := range integrations {
+		if client.integrationAlreadyInstalled(integration.Name()) {
+			debuglog.Printf("Integration %s is already installed\n", integration.Name())
+			continue
+		}
+		client.integrations = append(client.integrations, integration)
+		if resolver, ok := integration.(externalContextTraceResolver); ok {
+			client.externalTraceResolver = resolver
+		}
+		integration.SetupOnce(client)
+		debuglog.Printf("Integration installed: %s\n", integration.Name())
+	}
+
+	slices.SortFunc(client.integrations, func(a, b Integration) int {
+		return strings.Compare(a.Name(), b.Name())
+	})
 }
 
-// WithTags copies tags onto the event.
-func WithTags(tags map[string]string) EventOption {
-	return func(m *eventMeta) {
-		if len(tags) == 0 {
-			return
-		}
-		if m.tags == nil {
-			m.tags = make(map[string]string, len(tags))
-		}
-		for k, v := range tags {
-			m.tags[k] = v
-		}
-	}
-}
-
-// WithExtra attaches caller-defined context. Do not put secrets here.
-func WithExtra(extra map[string]any) EventOption {
-	return func(m *eventMeta) {
-		if len(extra) == 0 {
-			return
-		}
-		if m.extra == nil {
-			m.extra = make(map[string]any, len(extra))
-		}
-		for k, v := range extra {
-			m.extra[k] = v
-		}
-	}
-}
-
-// WithUser attaches a user map, for example id and email.
-func WithUser(user map[string]any) EventOption {
-	return func(m *eventMeta) {
-		if len(user) == 0 {
-			return
-		}
-		if m.user == nil {
-			m.user = make(map[string]any, len(user))
-		}
-		for k, v := range user {
-			m.user[k] = v
-		}
-	}
-}
-
-// WithResponseStatus attaches the HTTP status returned by the application, such as 403 or 500.
-func WithResponseStatus(status int) EventOption {
-	return func(m *eventMeta) {
-		if status < 100 || status > 599 {
-			return
-		}
-		m.response = map[string]any{"status": status}
-	}
-}
-
-// WithRequest attaches a request map. Prefer RequestFields, which strips secrets.
-func WithRequest(req map[string]any) EventOption {
-	return func(m *eventMeta) {
-		m.request = req
-	}
-}
-
-// Capture reports err. A nil error is ignored and does not call the API.
-// The default level is error.
-func (c *Client) Capture(ctx context.Context, err error, opts ...EventOption) (*Result, error) {
-	if err == nil {
-		return nil, nil
-	}
-	if c == nil {
-		return nil, errors.New("bugtrack: client is nil")
-	}
-	frames := captureFrames()
-	return c.deliver(ctx, exceptionType(err), err.Error(), "error", frames, opts)
-}
-
-// CaptureMessage reports a message that is not an error value.
-// The default level is info. An empty message returns an error and does not call the API.
-func (c *Client) CaptureMessage(ctx context.Context, message string, opts ...EventOption) (*Result, error) {
-	if c == nil {
-		return nil, errors.New("bugtrack: client is nil")
-	}
-	message = strings.TrimSpace(message)
-	if message == "" {
-		return nil, errors.New("bugtrack: message is empty")
-	}
-	frames := captureFrames()
-	return c.deliver(ctx, "message", message, "info", frames, opts)
-}
-
-// CapturePanic reports a value received from recover. A nil value is ignored.
-// The default level is fatal. Unlike Recover, CapturePanic does not re-panic.
-func (c *Client) CapturePanic(ctx context.Context, recovered any, opts ...EventOption) (*Result, error) {
-	if recovered == nil {
-		return nil, nil
-	}
-	if c == nil {
-		return nil, errors.New("bugtrack: client is nil")
-	}
-	frames := captureFrames()
-	typ, msg := describe(recovered)
-	return c.deliver(ctx, typ, msg, "fatal", frames, opts)
-}
-
-// Recover reports the current panic and then re-panics with the same value.
-// Use it as defer client.Recover(ctx). A nil client still re-panics.
-func (c *Client) Recover(ctx context.Context, opts ...EventOption) {
-	recovered := recover()
-	if recovered == nil {
+// AddEventProcessor adds an event processor to the client. It must not be
+// called from concurrent goroutines. Most users will prefer to use
+// ClientOptions.BeforeSend or Scope.AddEventProcessor instead.
+//
+// Note that typical programs have only a single client created by Init and the
+// client can be shared by multiple contexts, such that adding an event
+// processor affects all contexts that share the client.
+func (client *Client) AddEventProcessor(processor EventProcessor) {
+	if !client.IsEnabled() {
 		return
 	}
-	if c != nil {
-		if ctx == nil {
-			ctx = context.Background()
-		}
-		_, _ = c.CapturePanic(ctx, recovered, opts...)
-	}
-	panic(recovered)
+	client.eventProcessors = append(client.eventProcessors, processor)
 }
 
-func (c *Client) deliver(ctx context.Context, typ, msg, level string, frames []frame, opts []EventOption) (*Result, error) {
+func (client *Client) externalTraceContextFromContext(ctx context.Context) (TraceID, SpanID, Sampled, bool) {
 	if ctx == nil {
-		ctx = context.Background()
+		return TraceID{}, SpanID{}, SampledUndefined, false
 	}
-	ev, err := c.buildEvent(typ, msg, level, frames, opts)
-	if err != nil {
-		c.reportErr(err)
-		return nil, err
+
+	resolver := client.externalTraceResolver
+
+	if resolver == nil {
+		return TraceID{}, SpanID{}, SampledUndefined, false
 	}
-	body, err := json.Marshal(ev)
-	if err != nil {
-		err = fmt.Errorf("bugtrack: encode event: %w", err)
-		c.reportErr(err)
-		return nil, err
+
+	return resolver.ResolveTraceContext(ctx)
+}
+
+// Options return ClientOptions for the current Client.
+func (client *Client) Options() ClientOptions {
+	// Note: internally, consider using `client.options` instead of `client.Options()` to avoid copying the object each time.
+	opts := client.options
+	opts.DataCollection = cloneDataCollection(client.options.DataCollection)
+	opts.SampleRate, opts.TracesSampleRate = copyOf(opts.SampleRate), copyOf(opts.TracesSampleRate)
+	return opts
+}
+
+// GetDataCollection returns a copy of the resolved data collection
+// configuration used by the client.
+func (client *Client) GetDataCollection() DataCollection {
+	if !client.IsEnabled() || client.options.DataCollection == nil {
+		return DataCollection{}
 	}
-	res, err := c.post(ctx, body)
+	return *cloneDataCollection(client.options.DataCollection)
+}
+
+// CaptureMessage captures an arbitrary message using the scope carried by ctx.
+func (client *Client) CaptureMessage(ctx context.Context, message string, options ...CaptureOption) EventID {
+	if !client.IsEnabled() {
+		return ""
+	}
+	if message == "" {
+		debuglog.Println("CaptureMessage called with empty message, nothing captured.")
+		return ""
+	}
+	opts := resolveCaptureOptions(ctx, options...)
+	opts.defaultLevel = LevelInfo
+	return client.capture(ctx, client.eventFromMessage(message), opts)
+}
+
+// CaptureError captures an error using the scope carried by ctx.
+func (client *Client) CaptureError(ctx context.Context, err error, options ...CaptureOption) EventID {
+	if !client.IsEnabled() {
+		return ""
+	}
 	if err == nil {
-		return res, nil
+		debuglog.Println("CaptureError called with nil error, nothing captured.")
+		return ""
 	}
-	if ctx.Err() != nil || !shouldRetry(err) {
-		c.reportErr(err)
-		return nil, err
+	opts := resolveCaptureOptions(ctx, options...)
+	if opts.hint.OriginalError == nil {
+		opts.hint.OriginalError = err
 	}
-	if wait := retryWait(err); wait > 0 {
-		timer := time.NewTimer(wait)
-		select {
-		case <-ctx.Done():
-			timer.Stop()
-			c.reportErr(ctx.Err())
-			return nil, ctx.Err()
-		case <-timer.C:
-		}
-	}
-	res, err = c.post(ctx, body)
-	if err != nil {
-		c.reportErr(err)
-	}
-	return res, err
+	opts.defaultLevel = LevelError
+	return client.capture(ctx, client.eventFromException(err), opts)
 }
 
-func (c *Client) buildEvent(typ, msg, level string, frames []frame, opts []EventOption) (*event, error) {
-	meta := eventMeta{level: level}
-	for _, opt := range opts {
-		if opt != nil {
-			opt(&meta)
-		}
-	}
-	if strings.TrimSpace(meta.level) == "" {
-		meta.level = level
-	}
-	id, err := newEventID()
-	if err != nil {
-		return nil, err
-	}
-	ex := exceptionBody{
-		Type:    truncateBytes(typ, 512),
-		Message: truncateBytes(msg, maxExceptionMessage),
-	}
-	applyTopFrame(&ex, frames)
-	return &event{
-		EventID:     id,
-		Level:       meta.level,
-		Environment: c.environment,
-		Platform:    "go",
-		Release:     c.release,
-		Timestamp:   time.Now().UTC().Format(time.RFC3339Nano),
-		Transaction: truncateBytes(meta.transaction, 255),
-		ServerName:  c.serverName,
-		Exception:   ex,
-		Stacktrace:  frames,
-		Request:     meta.request,
-		Response:    meta.response,
-		User:        meta.user,
-		Runtime: map[string]string{
-			"name":    "go",
-			"version": runtime.Version(),
-			"os":      runtime.GOOS,
-			"arch":    runtime.GOARCH,
-		},
-		Tags:  boundTags(meta.tags),
-		Extra: meta.extra,
-		SDK:   sdkBody{Name: sdkName, Version: Version},
-	}, nil
+// CaptureException captures an error using the scope carried by ctx.
+//
+// Deprecated: Use [Client.CaptureError].
+func (client *Client) CaptureException(ctx context.Context, exception error, options ...CaptureOption) EventID {
+	return client.CaptureError(ctx, exception, options...)
 }
 
-func (c *Client) post(ctx context.Context, body []byte) (*Result, error) {
-	ctx, cancel := context.WithTimeout(ctx, c.timeout)
-	defer cancel()
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.ingestURL, bytes.NewReader(body))
-	if err != nil {
-		return nil, fmt.Errorf("bugtrack: build request: %w", err)
+// CaptureCheckIn captures a check-in using the scope carried by ctx.
+func (client *Client) CaptureCheckIn(ctx context.Context, checkIn *CheckIn, monitorConfig *MonitorConfig) EventID {
+	if !client.IsEnabled() || checkIn == nil {
+		return ""
 	}
-	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("User-Agent", sdkName+"/"+Version)
-	// Header.Set canonicalizes to X-Bugtrack-Key. Assign the preferred name directly.
-	req.Header["X-BugTrack-Key"] = []string{c.apiKey}
+	id := checkIn.ID
+	if id == "" {
+		id = EventID(uuid())
+	}
+	item := &checkInItem{
+		CheckInID:   string(id),
+		MonitorSlug: checkIn.MonitorSlug,
+		Status:      checkIn.Status,
+		Duration:    checkIn.Duration.Seconds(),
+		Release:     client.options.Release,
+		Environment: client.options.Environment,
+	}
+	if monitorConfig != nil {
+		config := *monitorConfig
+		item.MonitorConfig = &config
+	}
+	scope := ScopeFromContext(ctx)
+	if scope == GlobalScope() {
+		scope = nil
+	}
+	trace := resolveActiveTrace(scope, client, ctx)
+	if trace.traceID != zeroTraceID {
+		item.Contexts = map[string]Context{traceContextKey: {traceIDContextKey: trace.traceID, spanIDContextKey: trace.spanID}}
+	}
 
-	resp, err := c.http.Do(req)
-	if err != nil {
-		return nil, err
+	if !client.telemetryProcessor.Add(ctx, item) {
+		debuglog.Println("Check-in dropped: telemetry buffer full or unavailable")
+		return ""
 	}
-	defer resp.Body.Close()
-	payload, err := io.ReadAll(io.LimitReader(resp.Body, 64*1024))
-	if err != nil {
-		return nil, fmt.Errorf("bugtrack: read response: %w", err)
-	}
-	if resp.StatusCode >= 200 && resp.StatusCode < 300 {
-		var result Result
-		if err := json.Unmarshal(payload, &result); err != nil {
-			return nil, fmt.Errorf("bugtrack: decode ingest response: %w", err)
-		}
-		return &result, nil
-	}
-	return nil, apiError(resp.StatusCode, payload, parseRetryAfter(resp.Header.Get("Retry-After")))
+	return id
 }
 
-func (c *Client) reportErr(err error) {
-	if err == nil || c.report == nil || errors.Is(err, context.Canceled) {
+// CaptureEvent captures an event using the scope carried by ctx.
+func (client *Client) CaptureEvent(ctx context.Context, event *Event, options ...CaptureOption) EventID {
+	if !client.IsEnabled() {
+		return ""
+	}
+	if event == nil {
+		debuglog.Println("CaptureEvent called with nil event, nothing captured.")
+		return ""
+	}
+	return client.capture(ctx, event, resolveCaptureOptions(ctx, options...))
+}
+
+func (client *Client) captureLog(ctx context.Context, log *Log) bool {
+	if log == nil {
+		return false
+	}
+
+	if client.options.BeforeSendLog != nil {
+		counts := log.discardCounts()
+		log = client.options.BeforeSendLog(log)
+		if log == nil {
+			debuglog.Println("Log dropped due to BeforeSendLog callback.")
+			counts.Record(client.reports, report.ReasonBeforeSend)
+			return false
+		}
+	}
+
+	if !client.IsEnabled() || !client.telemetryProcessor.Add(ctx, logItem{log}) {
+		debuglog.Print("Dropping log: telemetry buffer full or category missing")
+		// Note: processor tracks client report
+		return false
+	}
+
+	return true
+}
+
+func (client *Client) captureMetric(ctx context.Context, metric *Metric) bool {
+	if metric == nil {
+		return false
+	}
+
+	if client.options.BeforeSendMetric != nil {
+		counts := metric.discardCounts()
+		metric = client.options.BeforeSendMetric(metric)
+		if metric == nil {
+			debuglog.Println("Metric dropped due to BeforeSendMetric callback.")
+			counts.Record(client.reports, report.ReasonBeforeSend)
+			return false
+		}
+	}
+
+	if !client.IsEnabled() || !client.telemetryProcessor.Add(ctx, metricItem{metric}) {
+		debuglog.Printf("Dropping metric: telemetry buffer full or category missing")
+		// Note: processor tracks client report
+		return false
+	}
+
+	return true
+}
+
+func (client *Client) capturePanic(ctx context.Context, recovered any, options ...CaptureOption) EventID {
+	if recovered == nil || !client.IsEnabled() {
+		return ""
+	}
+
+	opts := resolveCaptureOptions(ctx, options...)
+	if opts.hint.RecoveredPanic == nil {
+		opts.hint.RecoveredPanic = recovered
+	}
+
+	var event *Event
+	switch recovered := recovered.(type) {
+	case error:
+		event = client.eventFromException(recovered)
+	case string:
+		event = client.eventFromMessage(recovered)
+	default:
+		event = client.eventFromMessage(fmt.Sprintf("%#v", recovered))
+	}
+	opts.defaultLevel = LevelFatal
+	return client.capture(ctx, event, opts)
+}
+
+// Flush waits until the underlying Transport sends any buffered events
+// to the BugTrack server, blocking for at most the duration specified by the
+// context. It returns false if the client is disabled or the context is
+// canceled before the events are sent. In the latter case, some events may not
+// be delivered.
+//
+// Flush should be called before terminating the program to ensure no
+// events are unintentionally dropped.
+//
+// Avoid calling Flush indiscriminately after each call to CaptureEvent,
+// CaptureError, or CaptureMessage. To send events synchronously over the network,
+// configure the SDK to use HTTPSyncTransport during initialization with Init.
+func (client *Client) Flush(ctx context.Context) bool {
+	if !client.IsEnabled() {
+		return false
+	}
+	return client.telemetryProcessor.Flush(ctx)
+}
+
+// Close clean up underlying Transport resources.
+//
+// Close should be called after Flush and before terminating the program
+// otherwise some events may be lost.
+func (client *Client) Close() {
+	if !client.IsEnabled() {
 		return
 	}
-	c.report(err)
+	client.telemetryProcessor.Close(5 * time.Second)
+	client.transport.Close()
 }
 
-func shouldRetry(err error) bool {
-	var api *APIError
-	if errors.As(err, &api) {
-		return api.Status == http.StatusTooManyRequests || api.Status >= 500
+func (client *Client) eventFromMessage(message string) *Event {
+	event := NewEvent()
+	event.Message = message
+
+	if client.options.AttachStacktrace {
+		event.Threads = []Thread{{
+			Stacktrace: NewStacktrace(),
+			Crashed:    false,
+			Current:    true,
+		}}
 	}
-	var urlErr *url.Error
-	if errors.As(err, &urlErr) {
-		return !errors.Is(urlErr.Err, context.Canceled) && !errors.Is(urlErr.Err, context.DeadlineExceeded)
+
+	return event
+}
+
+func (client *Client) eventFromException(exception error) *Event {
+	event := NewEvent()
+	event.SetException(exception, client.options.MaxErrorDepth)
+	client.GetDataCollection().filterURLErrors(event.Exception)
+
+	return event
+}
+
+func (client *Client) SetSDKIdentifier(identifier string) {
+	if !client.IsEnabled() {
+		return
+	}
+	client.mu.Lock()
+	defer client.mu.Unlock()
+
+	client.sdkIdentifier = identifier
+}
+
+func (client *Client) GetSDKIdentifier() string {
+	client.mu.RLock()
+	defer client.mu.RUnlock()
+
+	return client.sdkIdentifier
+}
+
+func (client *Client) capture(ctx context.Context, event *Event, opts captureOptions) EventID {
+	if rate := client.options.SampleRate; rate != nil && !sample(*rate) {
+		debuglog.Println("Event dropped due to SampleRate hit.")
+		event.discardCounts().Record(client.reports, report.ReasonSampleRate)
+		return ""
+	}
+
+	scope := ScopeFromContext(ctx)
+	if event = client.prepareEvent(ctx, event, scope, opts); event == nil {
+		return ""
+	}
+
+	if client.options.BeforeSend != nil {
+		counts := event.discardCounts()
+		if event = client.options.BeforeSend(event, opts.hint); event == nil {
+			debuglog.Println("Event dropped due to BeforeSend callback.")
+			counts.Record(client.reports, report.ReasonBeforeSend)
+			return ""
+		}
+	}
+
+	if event.EventID == "" {
+		// A hook returned an event without an ID.
+		event.EventID = EventID(uuid())
+	}
+	owned := event.owned()
+	item := eventItem{Event: &owned}
+	if len(owned.Modules) == 0 && client.modules != nil {
+		item.modules = client.modules()
+	}
+	if !client.telemetryProcessor.Add(ctx, item) {
+		debuglog.Println("Event dropped: telemetry buffer full or unavailable")
+		return ""
+	}
+
+	if scope != nil {
+		scope.setLastEventID(event.EventID)
+	}
+	return event.EventID
+}
+
+// captureTransaction sends tx with dsc as the trace header of its envelope.
+func (client *Client) captureTransaction(ctx context.Context, tx *Transaction, dsc map[string]string) {
+	request := applyScopesToTransaction(tx, client, ScopeFromContext(ctx))
+
+	tx.EventID = EventID(uuid())
+	tx.ServerName = cmp.Or(client.options.ServerName, hostname)
+	tx.Release = client.options.Release
+	tx.Dist = client.options.Dist
+	tx.Environment = client.options.Environment
+	tx.Platform = "go"
+	tx.Sdk = *client.sdkInfo()
+
+	for _, processor := range client.transactionProcessors {
+		counts := tx.discardCounts()
+		if tx = processor(tx); tx == nil {
+			counts.Record(client.reports, report.ReasonEventProcessor)
+			return
+		}
+	}
+
+	if client.options.BeforeSendTransaction != nil {
+		counts, spansBefore := tx.discardCounts(), len(tx.Spans)
+		tx = client.options.BeforeSendTransaction(tx, &EventHint{Context: ctx, Request: request})
+		if tx == nil {
+			debuglog.Println("Transaction dropped due to BeforeSendTransaction callback.")
+			counts.Record(client.reports, report.ReasonBeforeSend)
+			return
+		}
+		// Track spans removed by the callback
+		if droppedSpans := spansBefore - len(tx.Spans); droppedSpans > 0 {
+			client.reports.Record(report.ReasonBeforeSend, ratelimit.CategorySpan, uint64(droppedSpans))
+		}
+	}
+
+	if !client.telemetryProcessor.Add(ctx, newTransactionItem(tx, dsc, client.options.BeforeSendTransaction != nil)) {
+		debuglog.Println("Transaction dropped: telemetry buffer full or unavailable")
+	}
+}
+
+func (client *Client) prepareEvent(ctx context.Context, event *Event, scope *Scope, opts captureOptions) *Event {
+	globalScopeProcessors, scopeProcessors := applyScopesToEvent(ctx, event, client, scope, opts.hint, client.options.MaxBreadcrumbs)
+	if event.Level == "" {
+		event.Level = opts.defaultLevel
+	}
+	if event.Level == "" {
+		event.Level = LevelInfo
+	}
+	if opts.level != "" {
+		event.Level = opts.level
+	}
+
+	if event.EventID == "" {
+		// TODO set EventID when the event is created, same as in other SDKs. It's necessary for profileTransaction.ID.
+		event.EventID = EventID(uuid())
+	}
+
+	if event.Timestamp.IsZero() {
+		event.Timestamp = time.Now()
+	}
+
+	if event.ServerName == "" {
+		event.ServerName = client.options.ServerName
+
+		if event.ServerName == "" {
+			event.ServerName = hostname
+		}
+	}
+
+	if event.Release == "" {
+		event.Release = client.options.Release
+	}
+
+	if event.Dist == "" {
+		event.Dist = client.options.Dist
+	}
+
+	if event.Environment == "" {
+		event.Environment = client.options.Environment
+	}
+
+	event.Platform = "go"
+	event.Sdk = SdkInfo{
+		Name:         client.GetSDKIdentifier(),
+		Version:      SDKVersion,
+		Integrations: client.listIntegrations(),
+		Packages: []SdkPackage{{
+			Name:    "bugtrack-go",
+			Version: SDKVersion,
+		}},
+	}
+
+	if event = client.runEventProcessors(event, opts.hint, globalScopeProcessors); event == nil {
+		return nil
+	}
+	if event = client.runEventProcessors(event, opts.hint, scopeProcessors); event == nil {
+		return nil
+	}
+	return client.runEventProcessors(event, opts.hint, client.eventProcessors)
+}
+
+func (client *Client) runEventProcessors(event *Event, hint *EventHint, processors []EventProcessor) *Event {
+	for _, processor := range processors {
+		id := event.EventID
+		counts := event.discardCounts()
+		event = processor(event, hint)
+		if event == nil {
+			debuglog.Printf("Event dropped by an EventProcessor: %s\n", id)
+			counts.Record(client.reports, report.ReasonEventProcessor)
+			return nil
+		}
+	}
+	return event
+}
+
+func (client *Client) listIntegrations() []string {
+	integrations := make([]string, len(client.integrations))
+	for i, integration := range client.integrations {
+		integrations[i] = integration.Name()
+	}
+	return integrations
+}
+
+func (client *Client) integrationAlreadyInstalled(name string) bool {
+	for _, integration := range client.integrations {
+		if integration.Name() == name {
+			return true
+		}
 	}
 	return false
 }
 
-func retryWait(err error) time.Duration {
-	var api *APIError
-	if !errors.As(err, &api) || api.RetryAfter <= 0 {
-		return 0
-	}
-	if api.RetryAfter > maxRetryAfter {
-		return maxRetryAfter
-	}
-	return api.RetryAfter
-}
-
-func apiError(status int, body []byte, retryAfter time.Duration) *APIError {
-	api := &APIError{Status: status, RetryAfter: retryAfter}
-	var env struct {
-		Error struct {
-			Code      string `json:"code"`
-			Message   string `json:"message"`
-			RequestID string `json:"request_id"`
-		} `json:"error"`
-	}
-	if json.Unmarshal(body, &env) == nil && (env.Error.Code != "" || env.Error.Message != "") {
-		api.Code = env.Error.Code
-		api.Message = env.Error.Message
-		api.RequestID = env.Error.RequestID
-		return api
-	}
-	msg := strings.TrimSpace(string(body))
-	if len(msg) > 512 {
-		msg = msg[:512]
-	}
-	api.Message = msg
-	return api
-}
-
-func parseRetryAfter(h string) time.Duration {
-	h = strings.TrimSpace(h)
-	if h == "" {
-		return 0
-	}
-	if sec, err := strconv.Atoi(h); err == nil {
-		if sec <= 0 {
-			return 0
-		}
-		return time.Duration(sec) * time.Second
-	}
-	if t, err := http.ParseTime(h); err == nil {
-		d := time.Until(t)
-		if d > 0 {
-			return d
-		}
-	}
-	return 0
+// sample returns true with the given probability, which must be in the range
+// [0.0, 1.0].
+func sample(probability float64) bool {
+	return rand.Float64() < probability //nolint:gosec // sampling doesn't need crypto randomness
 }

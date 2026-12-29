@@ -1,0 +1,38 @@
+version = 1
+agents = ["claude", "codex"]
+
+[trust]
+github_orgs = [ "bugtrack" ]
+
+
+[[skills]]
+name = "dotagents"
+source = "bugtrack/dotagents"
+
+[[skills]]
+name = "find-bugs"
+source = "bugtrack/skills"
+
+[[skills]]
+name = "code-review"
+source = "bugtrack/skills"
+
+[[skills]]
+name = "commit"
+source = "bugtrack/skills"
+
+[[skills]]
+name = "create-pr"
+source = "bugtrack/skills"
+
+[[skills]]
+name = "code-simplifier"
+source = "bugtrack/skills"
+
+[[skills]]
+name = "iterate-pr"
+source = "bugtrack/skills"
+
+[[skills]]
+name = "security-review"
+source = "bugtrack/skills"

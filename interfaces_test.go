@@ -1,0 +1,677 @@
+package bugtrack
+
+import (
+	"crypto/tls"
+	"encoding/json"
+	"errors"
+	"flag"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"testing"
+
+	"github.com/cipl-sheik/bugtrack-go/internal/testutils"
+	"github.com/google/go-cmp/cmp"
+)
+
+var (
+	update   = flag.Bool("update", false, "update .golden files")
+	generate = flag.Bool("gen", false, "generate missing .golden files")
+)
+
+func TestUserIsEmpty(t *testing.T) {
+	tests := []struct {
+		input User
+		want  bool
+	}{
+		{input: User{}, want: true},
+		{input: User{ID: "foo"}, want: false},
+		{input: User{Email: "foo@example.com"}, want: false},
+		{input: User{IPAddress: "127.0.0.1"}, want: false},
+		{input: User{Username: "My Username"}, want: false},
+		{input: User{Name: "My Name"}, want: false},
+		{input: User{Data: map[string]string{"foo": "bar"}}, want: false},
+		{input: User{ID: "foo", Email: "foo@example.com", IPAddress: "127.0.0.1", Username: "My Username", Name: "My Name", Data: map[string]string{"foo": "bar"}}, want: false},
+		// Edge cases
+		{input: User{Data: map[string]string{}}, want: true},   // Empty but non-nil map should be empty
+		{input: User{ID: "   ", Username: "   "}, want: false}, // Whitespace-only fields should not be empty
+	}
+
+	for _, test := range tests {
+		assertEqual(t, test.input.IsEmpty(), test.want)
+	}
+}
+
+func TestUserMarshalJson(t *testing.T) {
+	tests := []struct {
+		input User
+		want  string
+	}{
+		{input: User{}, want: `{}`},
+		{input: User{ID: "foo"}, want: `{"id":"foo"}`},
+		{input: User{Email: "foo@example.com"}, want: `{"email":"foo@example.com"}`},
+		{input: User{IPAddress: "127.0.0.1"}, want: `{"ip_address":"127.0.0.1"}`},
+		{input: User{Username: "My Username"}, want: `{"username":"My Username"}`},
+		{input: User{Name: "My Name"}, want: `{"name":"My Name"}`},
+		{input: User{Data: map[string]string{"foo": "bar"}}, want: `{"data":{"foo":"bar"}}`},
+	}
+
+	for _, test := range tests {
+		got, err := json.Marshal(test.input)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		assertEqual(t, string(got), test.want)
+	}
+}
+
+func TestNewRequest(t *testing.T) {
+	t.Parallel()
+
+	makeClient := func(t *testing.T, dc *DataCollection) *Client {
+		t.Helper()
+		if dc == nil {
+			dc = &DataCollection{}
+		}
+		client, err := NewClient(ClientOptions{
+			Dsn:            "https://key@bugtrack.local/1",
+			DataCollection: dc,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return client
+	}
+
+	tests := []struct {
+		name    string
+		dc      *DataCollection
+		makeReq func() *http.Request
+		want    *Request
+	}{
+		{
+			name: "default denylist filtering",
+			makeReq: func() *http.Request {
+				r := httptest.NewRequest("POST", "/test/?q=bugtrack", nil)
+				r.Header.Add("Authorization", "Bearer 1234567890")
+				r.Header.Add("Proxy-Authorization", "Bearer 123")
+				r.Header.Add("Cookie", "foo=bar")
+				r.Header.Add("X-Forwarded-For", "127.0.0.1")
+				r.Header.Add("X-Real-Ip", "127.0.0.1")
+				r.Header.Add("Some-Header", "some-header value")
+				return r
+			},
+			want: &Request{
+				URL:         "http://example.com/test/",
+				Method:      "POST",
+				QueryString: "q=bugtrack",
+				Cookies:     "foo=bar",
+				Headers: map[string]string{
+					"Authorization":       "[Filtered]",
+					"Proxy-Authorization": "[Filtered]",
+					"Cookie":              "foo=bar",
+					"Host":                "example.com",
+					"X-Forwarded-For":     "127.0.0.1",
+					"X-Real-Ip":           "127.0.0.1",
+					"Some-Header":         "some-header value",
+				},
+				Env: map[string]string{"REMOTE_ADDR": "192.0.2.1", "REMOTE_PORT": "1234"},
+			},
+		},
+		{
+			name: "user info disabled omits env",
+			dc:   &DataCollection{UserInfo: new(false)},
+			makeReq: func() *http.Request {
+				r := httptest.NewRequest("POST", "/test/?token=abc123&page=5", nil)
+				r.Header.Add("Authorization", "Bearer 1234567890")
+				r.Header.Add("Cookie", "user_session=abc; theme=dark-mode")
+				r.Header.Add("X-Request-Id", "req-123")
+				r.Header.Add("Some-Header", "some-header value")
+				return r
+			},
+			want: &Request{
+				URL:         "http://example.com/test/",
+				Method:      "POST",
+				QueryString: "token=[Filtered]&page=5",
+				Cookies:     "user_session=[Filtered]; theme=dark-mode",
+				Headers: map[string]string{
+					"Authorization": "[Filtered]",
+					"Cookie":        "user_session=[Filtered]; theme=dark-mode",
+					"Host":          "example.com",
+					"Some-Header":   "some-header value",
+					"X-Request-Id":  "req-123",
+				},
+				Env: nil,
+			},
+		},
+		{
+			name: "malformed cookies are dropped",
+			makeReq: func() *http.Request {
+				r := httptest.NewRequest("POST", "/test/", nil)
+				r.Header.Add("Cookie", "debug; user_session=abc; =empty; theme=dark")
+				return r
+			},
+			want: &Request{
+				URL:     "http://example.com/test/",
+				Method:  "POST",
+				Cookies: "user_session=[Filtered]; theme=dark",
+				Headers: map[string]string{
+					"Cookie": "user_session=[Filtered]; theme=dark",
+					"Host":   "example.com",
+				},
+				Env: map[string]string{"REMOTE_ADDR": "192.0.2.1", "REMOTE_PORT": "1234"},
+			},
+		},
+		{
+			name: "multiple cookie header values are combined",
+			makeReq: func() *http.Request {
+				r := httptest.NewRequest("POST", "/test/", nil)
+				r.Header.Add("Cookie", "user_session=abc")
+				r.Header.Add("Cookie", "theme=dark")
+				return r
+			},
+			want: &Request{
+				URL:     "http://example.com/test/",
+				Method:  "POST",
+				Cookies: "user_session=[Filtered]; theme=dark",
+				Headers: map[string]string{
+					"Cookie": "user_session=[Filtered]; theme=dark",
+					"Host":   "example.com",
+				},
+				Env: map[string]string{"REMOTE_ADDR": "192.0.2.1", "REMOTE_PORT": "1234"},
+			},
+		},
+		{
+			name: "off modes omit categories entirely",
+			dc: &DataCollection{
+				UserInfo: new(false),
+				Cookies:  &KeyValueCollectionBehavior{Mode: CollectionOff},
+				HTTPHeaders: &HeaderCollectionConfig{
+					Request: &KeyValueCollectionBehavior{Mode: CollectionOff},
+				},
+				URLQueryParams: &KeyValueCollectionBehavior{Mode: CollectionOff},
+			},
+			makeReq: func() *http.Request {
+				r := httptest.NewRequest("POST", "/test/?token=abc123&page=5", nil)
+				r.Header.Add("Authorization", "Bearer 1234567890")
+				r.Header.Add("Cookie", "user_session=abc; theme=dark-mode")
+				r.Header.Add("X-Request-Id", "req-123")
+				r.Header.Add("Some-Header", "some-header value")
+				return r
+			},
+			want: &Request{
+				URL:     "http://example.com/test/",
+				Method:  "POST",
+				Headers: nil,
+				Env:     nil,
+			},
+		},
+		{
+			name: "TLS request uses https",
+			makeReq: func() *http.Request {
+				r := httptest.NewRequest("POST", "https://example.com/test", nil)
+				r.TLS = &tls.ConnectionState{}
+				return r
+			},
+			want: &Request{
+				URL:    "https://example.com/test",
+				Method: "POST",
+				Headers: map[string]string{
+					"Host": "example.com",
+				},
+				Env: map[string]string{"REMOTE_ADDR": "192.0.2.1", "REMOTE_PORT": "1234"},
+			},
+		},
+		{
+			name: "X-Forwarded-Proto header uses https",
+			makeReq: func() *http.Request {
+				r := httptest.NewRequest("POST", "http://example.com/test", nil)
+				r.Header.Set("X-Forwarded-Proto", "https")
+				return r
+			},
+			want: &Request{
+				URL:    "https://example.com/test",
+				Method: "POST",
+				Headers: map[string]string{
+					"Host":              "example.com",
+					"X-Forwarded-Proto": "https",
+				},
+				Env: map[string]string{"REMOTE_ADDR": "192.0.2.1", "REMOTE_PORT": "1234"},
+			},
+		},
+		{
+			name: "escaped delimiters stay in the path",
+			makeReq: func() *http.Request {
+				return httptest.NewRequest("GET", "http://example.com/a%2Fb%3Fc%23d", nil)
+			},
+			want: &Request{
+				URL:     "http://example.com/a%2Fb%3Fc%23d",
+				Method:  "GET",
+				Headers: map[string]string{"Host": "example.com"},
+				Env:     map[string]string{"REMOTE_ADDR": "192.0.2.1", "REMOTE_PORT": "1234"},
+			},
+		},
+		{
+			name: "malformed RemoteAddr omits env",
+			makeReq: func() *http.Request {
+				r := httptest.NewRequest("POST", "http://example.com/test", nil)
+				r.RemoteAddr = "malformed-address"
+				return r
+			},
+			want: &Request{
+				URL:    "http://example.com/test",
+				Method: "POST",
+				Headers: map[string]string{
+					"Host": "example.com",
+				},
+				Env: nil,
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			client := makeClient(t, tt.dc)
+			got := newRequest(tt.makeReq(), client)
+			if diff := cmp.Diff(tt.want, got, testutils.EquateKeyValueStrings()); diff != "" {
+				t.Errorf("Request mismatch (-want +got):\n%s", diff)
+			}
+		})
+	}
+}
+
+func TestNewRequestUsesContextClient(t *testing.T) {
+	global, err := NewClient(ClientOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	contextual, err := NewClient(ClientOptions{
+		DataCollection: &DataCollection{UserInfo: new(false)},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	previous := globalClientSnapshot()
+	setGlobalClient(global)
+	t.Cleanup(func() {
+		setGlobalClient(previous)
+		global.Close()
+		contextual.Close()
+	})
+
+	r := httptest.NewRequest("GET", "http://example.com/test", nil)
+	r = r.WithContext(ContextWithClient(r.Context(), contextual))
+
+	if got := NewRequest(r).Env; got != nil {
+		t.Fatalf("expected request context client's data collection settings, got %v", got)
+	}
+}
+
+func TestEventWithDebugMetaMarshalJSON(t *testing.T) {
+	event := NewEvent()
+	event.DebugMeta = &DebugMeta{
+		SdkInfo: &DebugMetaSdkInfo{
+			SdkName:           "test",
+			VersionMajor:      1,
+			VersionMinor:      2,
+			VersionPatchlevel: 3,
+		},
+		Images: []DebugMetaImage{
+			{
+				Type:        "macho",
+				ImageAddr:   "0xabcd0000",
+				ImageSize:   32768,
+				DebugID:     "42DB5B96-5144-4079-BE09-45E2142CA3E5",
+				DebugFile:   "foo.dSYM",
+				CodeID:      "A7AF6477-9130-4EB7-ADFE-AD0F57001DBD",
+				CodeFile:    "foo.dylib",
+				ImageVmaddr: "0x0",
+				Arch:        "arm64",
+			},
+			{
+				Type: "proguard",
+				UUID: "982E62D4-6493-4E43-864B-6523C79C7064",
+			},
+		},
+	}
+
+	got, err := json.Marshal(event)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	want := `{"sdk":{},` +
+		`"debug_meta":{` +
+		`"sdk_info":{"sdk_name":"test","version_major":1,"version_minor":2,"version_patchlevel":3},` +
+		`"images":[` +
+		`{"type":"macho",` +
+		`"image_addr":"0xabcd0000",` +
+		`"image_size":32768,` +
+		`"debug_id":"42DB5B96-5144-4079-BE09-45E2142CA3E5",` +
+		`"debug_file":"foo.dSYM",` +
+		`"code_id":"A7AF6477-9130-4EB7-ADFE-AD0F57001DBD",` +
+		`"code_file":"foo.dylib",` +
+		`"image_vmaddr":"0x0",` +
+		`"arch":"arm64"` +
+		`},` +
+		`{"type":"proguard","uuid":"982E62D4-6493-4E43-864B-6523C79C7064"}` +
+		`]}}`
+
+	if diff := cmp.Diff(want, string(got)); diff != "" {
+		t.Errorf("Event mismatch (-want +got):\n%s", diff)
+	}
+}
+
+type withCause struct {
+	msg   string
+	cause error
+}
+
+func (w *withCause) Error() string { return w.msg }
+func (w *withCause) Cause() error  { return w.cause }
+
+type customError struct {
+	message string
+}
+
+func (e *customError) Error() string {
+	return e.message
+}
+
+func TestSetException(t *testing.T) {
+	testCases := map[string]struct {
+		exception     error
+		maxErrorDepth int
+		expected      []Exception
+	}{
+		"Nil exception": {
+			exception:     nil,
+			maxErrorDepth: 5,
+			expected:      []Exception{},
+		},
+		"Single error without unwrap": {
+			exception:     errors.New("simple error"),
+			maxErrorDepth: 1,
+			expected: []Exception{
+				{
+					Value:      "simple error",
+					Type:       "*errors.errorString",
+					Stacktrace: &Stacktrace{Frames: []Frame{}},
+					Mechanism:  nil,
+				},
+			},
+		},
+		"Nested errors with Unwrap": {
+			exception:     fmt.Errorf("level 2: %w", fmt.Errorf("level 1: %w", errors.New("base error"))),
+			maxErrorDepth: 3,
+			expected: []Exception{
+				{
+					Value:      "base error",
+					Type:       "*errors.errorString",
+					Stacktrace: nil,
+					Mechanism: &Mechanism{
+						Type:             "chained",
+						Source:           MechanismTypeUnwrap,
+						ExceptionID:      2,
+						ParentID:         new(1),
+						IsExceptionGroup: false,
+					},
+				},
+				{
+					Value: "level 1: base error",
+					Type:  "*fmt.wrapError",
+					Mechanism: &Mechanism{
+						Type:             "chained",
+						Source:           MechanismTypeUnwrap,
+						ExceptionID:      1,
+						ParentID:         new(0),
+						IsExceptionGroup: false,
+					},
+				},
+				{
+					Value:      "level 2: level 1: base error",
+					Type:       "*fmt.wrapError",
+					Stacktrace: &Stacktrace{Frames: []Frame{}},
+					Mechanism: &Mechanism{
+						Type:             "generic",
+						Source:           "",
+						ExceptionID:      0,
+						ParentID:         nil,
+						IsExceptionGroup: false,
+					},
+				},
+			},
+		},
+		"Custom error types": {
+			exception: &customError{
+				message: "custom error message",
+			},
+			maxErrorDepth: 1,
+			expected: []Exception{
+				{
+					Value:      "custom error message",
+					Type:       "*bugtrack.customError",
+					Stacktrace: &Stacktrace{Frames: []Frame{}},
+					Mechanism:  nil,
+				},
+			},
+		},
+		"Combination of Unwrap and Cause": {
+			exception: fmt.Errorf("outer error: %w", &withCause{
+				msg:   "error with cause",
+				cause: errors.New("the cause"),
+			}),
+			maxErrorDepth: 3,
+			expected: []Exception{
+				{
+					Value:      "the cause",
+					Type:       "*errors.errorString",
+					Stacktrace: nil,
+					Mechanism: &Mechanism{
+						Type:             "chained",
+						Source:           MechanismSourceCause,
+						ExceptionID:      2,
+						ParentID:         new(1),
+						IsExceptionGroup: false,
+					},
+				},
+				{
+					Value: "error with cause",
+					Type:  "*bugtrack.withCause",
+					Mechanism: &Mechanism{
+						Type:             "chained",
+						Source:           MechanismTypeUnwrap,
+						ExceptionID:      1,
+						ParentID:         new(0),
+						IsExceptionGroup: false,
+					},
+				},
+				{
+					Value:      "outer error: error with cause",
+					Type:       "*fmt.wrapError",
+					Stacktrace: &Stacktrace{Frames: []Frame{}},
+					Mechanism: &Mechanism{
+						Type:             "generic",
+						Source:           "",
+						ExceptionID:      0,
+						ParentID:         nil,
+						IsExceptionGroup: false,
+					},
+				},
+			},
+		},
+		"errors.Join with multiple errors": {
+			exception:     errors.Join(errors.New("error 1"), errors.New("error 2"), errors.New("error 3")),
+			maxErrorDepth: 5,
+			expected: []Exception{
+				{
+					Value:      "error 3",
+					Type:       "*errors.errorString",
+					Stacktrace: nil,
+					Mechanism: &Mechanism{
+						Type:             "chained",
+						Source:           "errors[2]",
+						ExceptionID:      3,
+						ParentID:         new(0),
+						IsExceptionGroup: false,
+					},
+				},
+				{
+					Value: "error 2",
+					Type:  "*errors.errorString",
+					Mechanism: &Mechanism{
+						Type:             "chained",
+						Source:           "errors[1]",
+						ExceptionID:      2,
+						ParentID:         new(0),
+						IsExceptionGroup: false,
+					},
+				},
+				{
+					Value: "error 1",
+					Type:  "*errors.errorString",
+					Mechanism: &Mechanism{
+						Type:             "chained",
+						Source:           "errors[0]",
+						ExceptionID:      1,
+						ParentID:         new(0),
+						IsExceptionGroup: false,
+					},
+				},
+				{
+					Value:      "error 1\nerror 2\nerror 3",
+					Type:       "*errors.joinError",
+					Stacktrace: &Stacktrace{Frames: []Frame{}},
+					Mechanism: &Mechanism{
+						Type:             "generic",
+						Source:           "",
+						ExceptionID:      0,
+						ParentID:         nil,
+						IsExceptionGroup: true,
+					},
+				},
+			},
+		},
+		"Nested errors.Join with fmt.Errorf": {
+			exception:     fmt.Errorf("wrapper: %w", errors.Join(errors.New("error A"), errors.New("error B"))),
+			maxErrorDepth: 5,
+			expected: []Exception{
+				{
+					Value:      "error B",
+					Type:       "*errors.errorString",
+					Stacktrace: nil,
+					Mechanism: &Mechanism{
+						Type:             "chained",
+						Source:           "errors[1]",
+						ExceptionID:      3,
+						ParentID:         new(1),
+						IsExceptionGroup: false,
+					},
+				},
+				{
+					Value: "error A",
+					Type:  "*errors.errorString",
+					Mechanism: &Mechanism{
+						Type:             "chained",
+						Source:           "errors[0]",
+						ExceptionID:      2,
+						ParentID:         new(1),
+						IsExceptionGroup: false,
+					},
+				},
+				{
+					Value: "error A\nerror B",
+					Type:  "*errors.joinError",
+					Mechanism: &Mechanism{
+						Type:             "chained",
+						Source:           MechanismTypeUnwrap,
+						ExceptionID:      1,
+						ParentID:         new(0),
+						IsExceptionGroup: true,
+					},
+				},
+				{
+					Value:      "wrapper: error A\nerror B",
+					Type:       "*fmt.wrapError",
+					Stacktrace: &Stacktrace{Frames: []Frame{}},
+					Mechanism: &Mechanism{
+						Type:             "generic",
+						Source:           "",
+						ExceptionID:      0,
+						ParentID:         nil,
+						IsExceptionGroup: false,
+					},
+				},
+			},
+		},
+	}
+
+	for name, tc := range testCases {
+		t.Run(name, func(t *testing.T) {
+			e := &Event{}
+			e.SetException(tc.exception, tc.maxErrorDepth)
+
+			if len(e.Exception) != len(tc.expected) {
+				t.Fatalf("Expected %d exceptions, got %d", len(tc.expected), len(e.Exception))
+			}
+
+			for i, exp := range tc.expected {
+				if diff := cmp.Diff(exp, e.Exception[i]); diff != "" {
+					t.Errorf("Event mismatch (-want +got):\n%s", diff)
+				}
+			}
+		})
+	}
+}
+
+func TestMechanismMarshalJSON(t *testing.T) {
+	mechanism := &Mechanism{
+		Type:        "some type",
+		Description: "some description",
+		HelpLink:    "some help link",
+		Data: map[string]any{
+			"some data":         "some value",
+			"some numeric data": 12345,
+		},
+	}
+
+	got, err := json.Marshal(mechanism)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	want := `{"type":"some type","description":"some description","help_link":"some help link",` +
+		`"exception_id":0,"data":{"some data":"some value","some numeric data":12345}}`
+
+	if diff := cmp.Diff(want, string(got)); diff != "" {
+		t.Errorf("Event mismatch (-want +got):\n%s", diff)
+	}
+}
+
+func TestMechanismMarshalJSON_withHandled(t *testing.T) {
+	mechanism := &Mechanism{
+		Type:        "some type",
+		Description: "some description",
+		HelpLink:    "some help link",
+		Data: map[string]any{
+			"some data":         "some value",
+			"some numeric data": 12345,
+		},
+	}
+	mechanism.Handled = new(false)
+
+	got, err := json.Marshal(mechanism)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	want := `{"type":"some type","description":"some description","help_link":"some help link",` +
+		`"handled":false,"exception_id":0,"data":{"some data":"some value","some numeric data":12345}}`
+
+	if diff := cmp.Diff(want, string(got)); diff != "" {
+		t.Errorf("Event mismatch (-want +got):\n%s", diff)
+	}
+}

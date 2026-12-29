@@ -1,0 +1,187 @@
+// Package bugtracklogrus provides a simple Logrus hook for BugTrack.
+package bugtracklogrus
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"reflect"
+	"time"
+
+	"github.com/cipl-sheik/bugtrack-go"
+	"github.com/cipl-sheik/bugtrack-go/attribute"
+	"github.com/cipl-sheik/bugtrack-go/internal/debuglog"
+	"github.com/sirupsen/logrus"
+)
+
+const (
+	// These fields are simply omitted, as they are duplicated by the BugTrack SDK.
+	FieldGoVersion = "go_version"
+	FieldMaxProcs  = "go_maxprocs"
+
+	LogrusOrigin = "auto.log.logrus"
+)
+
+// Hook is the logrus hook for BugTrack.
+//
+// It is not safe to configure the hook while logging is happening. Please
+// perform all configuration before using it.
+type Hook interface {
+	// AddTags adds tags to the hook's scope.
+	AddTags(tags map[string]string)
+	// SetKey sets an alternate field key for the eventHook.
+	SetKey(oldKey, newKey string)
+	// Levels returns the list of logging levels that will be sent to BugTrack as events.
+	Levels() []logrus.Level
+	// Fire sends entry to BugTrack as an event.
+	Fire(entry *logrus.Entry) error
+	// Flush waits until the underlying BugTrack transport sends any buffered events.
+	// It returns false if ctx is done first.
+	Flush(ctx context.Context) bool
+}
+
+type logHook struct {
+	ctx    context.Context
+	keys   map[string]string
+	levels []logrus.Level
+	logger bugtrack.Logger
+}
+
+var _ Hook = &logHook{}
+var _ logrus.Hook = &logHook{} // logHook also needs to be a logrus.Hook
+
+func (h *logHook) AddTags(tags map[string]string) {
+	// for logs convert tags to attributes
+	for k, v := range tags {
+		h.logger.SetAttributes(attribute.String(k, v))
+	}
+}
+
+func (h *logHook) SetKey(oldKey, newKey string) {
+	if oldKey == "" {
+		return
+	}
+	if newKey == "" {
+		delete(h.keys, oldKey)
+		return
+	}
+	delete(h.keys, newKey)
+	h.keys[oldKey] = newKey
+}
+
+func (h *logHook) key(key string) string {
+	if val := h.keys[key]; val != "" {
+		return val
+	}
+	return key
+}
+
+// uint64LogEntry is used to pass uint64 values without conversion.
+// The concrete bugtrack.logEntry type satisfies this interface,
+// but it is intentionally not part of the public bugtrack.LogEntry API.
+type uint64LogEntry interface {
+	Uint64(key string, value uint64) bugtrack.LogEntry
+}
+
+func logrusFieldToLogEntry(logEntry bugtrack.LogEntry, key string, value any) bugtrack.LogEntry {
+	switch val := value.(type) {
+	case int8:
+		return logEntry.Int64(key, int64(val))
+	case int16:
+		return logEntry.Int64(key, int64(val))
+	case int32:
+		return logEntry.Int64(key, int64(val))
+	case int64:
+		return logEntry.Int64(key, val)
+	case int:
+		return logEntry.Int64(key, int64(val))
+	case uint, uint8, uint16, uint32, uint64:
+		uval := reflect.ValueOf(val).Convert(reflect.TypeFor[uint64]()).Uint()
+		if e, ok := logEntry.(uint64LogEntry); ok {
+			return e.Uint64(key, uval)
+		}
+		debuglog.Println("Internal error: log entry does not implement unsigned int conversion")
+		return logEntry
+	case string:
+		return logEntry.String(key, val)
+	case float32:
+		return logEntry.Float64(key, float64(val))
+	case float64:
+		return logEntry.Float64(key, val)
+	case bool:
+		return logEntry.Bool(key, val)
+	case time.Time:
+		return logEntry.String(key, val.Format(time.RFC3339))
+	case time.Duration:
+		return logEntry.String(key, val.String())
+	default:
+		// Fallback to string conversion for unknown types
+		return logEntry.String(key, fmt.Sprint(value))
+	}
+}
+
+func (h *logHook) Fire(entry *logrus.Entry) error {
+	ctx := entry.Context
+
+	// Create the base log entry for the appropriate level
+	var logEntry bugtrack.LogEntry
+	switch entry.Level {
+	case logrus.TraceLevel:
+		logEntry = h.logger.Trace().WithCtx(ctx)
+	case logrus.DebugLevel:
+		logEntry = h.logger.Debug().WithCtx(ctx)
+	case logrus.InfoLevel:
+		logEntry = h.logger.Info().WithCtx(ctx)
+	case logrus.WarnLevel:
+		logEntry = h.logger.Warn().WithCtx(ctx)
+	case logrus.ErrorLevel:
+		logEntry = h.logger.Error().WithCtx(ctx)
+	case logrus.FatalLevel:
+		logEntry = h.logger.Fatal().WithCtx(ctx)
+	case logrus.PanicLevel:
+		logEntry = h.logger.Fatal().WithCtx(ctx)
+	default:
+		debuglog.Printf("Invalid logrus logging level: %v. Dropping log.", entry.Level)
+		return errors.New("invalid log level")
+	}
+
+	// Add all the fields as attributes to this specific log entry
+	for k, v := range entry.Data {
+		// Skip specific fields that might be handled separately
+		if k == FieldGoVersion || k == FieldMaxProcs {
+			continue
+		}
+
+		logEntry = logrusFieldToLogEntry(logEntry, h.key(k), v)
+	}
+
+	// Emit the log entry with the message
+	logEntry.Emit(entry.Message)
+	return nil
+}
+
+func (h *logHook) Levels() []logrus.Level {
+	return h.levels
+}
+
+func (h *logHook) Flush(ctx context.Context) bool {
+	return bugtrack.ClientFromContext(h.ctx).Flush(ctx)
+}
+
+// NewLogHook initializes a new Logrus hook which sends logs at the given levels
+// to BugTrack.
+func NewLogHook(ctx context.Context, levels []logrus.Level) Hook {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	logger := bugtrack.NewLogger(ctx)
+	origin := attribute.String("bugtrack.origin", LogrusOrigin)
+	logger.SetAttributes(origin)
+
+	return &logHook{
+		ctx:    ctx,
+		levels: levels,
+		keys:   make(map[string]string),
+		logger: logger,
+	}
+}

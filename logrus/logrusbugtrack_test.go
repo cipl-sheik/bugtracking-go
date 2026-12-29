@@ -1,0 +1,211 @@
+package bugtracklogrus
+
+import (
+	"context"
+	"errors"
+	"testing"
+
+	"github.com/cipl-sheik/bugtrack-go"
+	"github.com/cipl-sheik/bugtrack-go/attribute"
+	"github.com/cipl-sheik/bugtrack-go/internal/bugtracktest"
+	"github.com/cipl-sheik/bugtrack-go/internal/testutils"
+	"github.com/google/go-cmp/cmp"
+	"github.com/google/go-cmp/cmp/cmpopts"
+	"github.com/sirupsen/logrus"
+	"github.com/stretchr/testify/assert"
+)
+
+func TestNewLogHook(t *testing.T) {
+	levels := []logrus.Level{logrus.InfoLevel, logrus.ErrorLevel}
+	hook := NewLogHook(bugtracktest.NewContext(context.Background(), t), levels)
+
+	assert.NotNil(t, hook)
+	assert.Equal(t, levels, hook.Levels())
+}
+
+func TestLogHookUsesEntryContextClient(t *testing.T) {
+	defaultFixture := bugtracktest.NewFixture(t, bugtracktest.WithClientOptions(bugtrack.ClientOptions{Environment: "default"}))
+	contextFixture := bugtracktest.NewFixture(t, bugtracktest.WithClientOptions(bugtrack.ClientOptions{Environment: "context"}))
+
+	hook := NewLogHook(defaultFixture.NewContext(context.Background()), []logrus.Level{logrus.InfoLevel})
+	err := hook.Fire(&logrus.Entry{
+		Context: contextFixture.NewContext(context.Background()),
+		Level:   logrus.InfoLevel,
+		Message: "context log",
+	})
+	assert.NoError(t, err)
+	contextFixture.Flush()
+	defaultFixture.Flush()
+
+	assert.Empty(t, defaultFixture.Transport.LogBatches())
+	got := contextFixture.Transport.LogBatches()
+	assert.Equal(t, 1, len(got))
+	assert.Equal(t, 1, len(got[0].Logs))
+	assert.Equal(t, "context log", got[0].Logs[0].Body)
+	assert.Equal(t, "context", got[0].Logs[0].Attributes["bugtrack.environment"].String())
+}
+
+func TestLogHookSetKey(t *testing.T) {
+	hook := NewLogHook(bugtracktest.NewContext(context.Background(), t), []logrus.Level{logrus.InfoLevel})
+	logHook := hook.(*logHook)
+
+	hook.SetKey("oldKey", "newKey")
+	assert.Equal(t, "newKey", logHook.keys["oldKey"])
+
+	hook.SetKey("oldKey", "")
+	_, exists := logHook.keys["oldKey"]
+	assert.False(t, exists)
+
+	logHook.keys["test"] = "value"
+	hook.SetKey("", "newKey")
+	assert.Equal(t, "value", logHook.keys["test"])
+}
+
+func TestLogHookKey(t *testing.T) {
+	hook := NewLogHook(bugtracktest.NewContext(context.Background(), t), []logrus.Level{logrus.InfoLevel})
+	logHook := hook.(*logHook)
+
+	logHook.keys["mappedKey"] = "newKey"
+	assert.Equal(t, "newKey", logHook.key("mappedKey"))
+	assert.Equal(t, "unmappedKey", logHook.key("unmappedKey"))
+}
+
+func TestLogHookFire(t *testing.T) {
+	hook := NewLogHook(bugtracktest.NewContext(context.Background(), t), []logrus.Level{
+		logrus.TraceLevel,
+		logrus.DebugLevel,
+		logrus.InfoLevel,
+		logrus.WarnLevel,
+		logrus.ErrorLevel,
+		logrus.FatalLevel,
+	}).(*logHook)
+
+	tests := []struct {
+		name  string
+		level logrus.Level
+	}{
+		{"trace level", logrus.TraceLevel},
+		{"debug level", logrus.DebugLevel},
+		{"info level", logrus.InfoLevel},
+		{"warn level", logrus.WarnLevel},
+		{"error level", logrus.ErrorLevel},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			err := hook.Fire(&logrus.Entry{
+				Level:   tt.level,
+				Data:    logrus.Fields{"key": "value"},
+				Message: "test message",
+				Context: context.Background(),
+			})
+			assert.NoError(t, err)
+		})
+	}
+}
+
+func TestLogHookAddTags(t *testing.T) {
+	f := bugtracktest.NewFixture(t)
+	hook := NewLogHook(f.NewContext(context.Background()), []logrus.Level{logrus.InfoLevel}).(*logHook)
+
+	tags := map[string]string{"tag1": "value1", "tag2": "value2"}
+	hook.AddTags(tags)
+	assert.NoError(t, hook.Fire(&logrus.Entry{
+		Context: context.Background(),
+		Level:   logrus.InfoLevel,
+		Message: "something",
+	}))
+
+	testutils.FlushWithTimeout(hook, testutils.FlushTimeout())
+
+	got := f.Transport.LogBatches()
+	assert.Equal(t, 1, len(got))
+	assert.Equal(t, tags["tag1"], got[0].Logs[0].Attributes["tag1"].String())
+	assert.Equal(t, tags["tag2"], got[0].Logs[0].Attributes["tag2"].String())
+}
+
+func TestLogHookFireWithDifferentDataTypes(t *testing.T) {
+	f := bugtracktest.NewFixture(t)
+	hook := NewLogHook(f.NewContext(context.Background()), []logrus.Level{logrus.InfoLevel}).(*logHook)
+
+	type complexStruct struct {
+		Name  string
+		Value int
+	}
+
+	wantAttrs := map[string]attribute.Value{
+		"bool":          attribute.BoolValue(true),
+		"complex":       attribute.StringValue("{test 42}"),
+		"error":         attribute.StringValue("test error"),
+		"float32":       attribute.Float64Value(float64(float32(3.14))),
+		"float64":       attribute.Float64Value(6.28),
+		"int":           attribute.Int64Value(42),
+		"int16":         attribute.Int64Value(16),
+		"int32":         attribute.Int64Value(32),
+		"int64":         attribute.Int64Value(64),
+		"int8":          attribute.Int64Value(8),
+		"request":       attribute.StringValue("custom-request"),
+		"bugtrack.origin": attribute.StringValue("auto.log.logrus"),
+		"string":        attribute.StringValue("test string"),
+		"string_map":    attribute.StringValue("map[a:1 b:2 c:3]"),
+		"string_slice":  attribute.StringValue("[one two three]"),
+		"transaction":   attribute.StringValue("payment"),
+		"user":          attribute.StringValue("map[id:bob]"),
+		"uint":          attribute.Int64Value(42),
+		"uint16":        attribute.Int64Value(16),
+		"uint32":        attribute.Int64Value(32),
+		"uint64":        attribute.Int64Value(64),
+		"uint8":         attribute.Int64Value(8),
+		"custom_key":    attribute.StringValue("[default custom]"),
+	}
+
+	hook.SetKey("fingerprint", "custom_key")
+
+	err := hook.Fire(&logrus.Entry{
+		Level: logrus.InfoLevel,
+		Data: logrus.Fields{
+			"bool":         true,
+			"complex":      complexStruct{Name: "test", Value: 42},
+			"error":        errors.New("test error"),
+			"float32":      float32(3.14),
+			"float64":      6.28,
+			"int":          42,
+			"int8":         int8(8),
+			"int16":        int16(16),
+			"int32":        int32(32),
+			"int64":        int64(64),
+			"fingerprint":  []string{"default", "custom"},
+			FieldGoVersion: "skip-me",
+			FieldMaxProcs:  4,
+			"request":      "custom-request",
+			"string":       "test string",
+			"string_map":   map[string]string{"a": "1", "b": "2", "c": "3"},
+			"string_slice": []string{"one", "two", "three"},
+			"transaction":  "payment",
+			"user":         map[string]string{"id": "bob"},
+			"uint":         uint(42),
+			"uint8":        uint8(8),
+			"uint16":       uint16(16),
+			"uint32":       uint32(32),
+			"uint64":       uint64(64),
+		},
+		Message: "test message",
+		Context: context.Background(),
+	})
+	assert.NoError(t, err)
+
+	testutils.FlushWithTimeout(hook, testutils.FlushTimeout())
+
+	got := f.Transport.LogBatches()
+	assert.Equal(t, 1, len(got))
+	if diff := cmp.Diff(wantAttrs, got[0].Logs[0].Attributes,
+		cmp.AllowUnexported(attribute.Value{}),
+		cmpopts.IgnoreMapEntries(func(k string, _ attribute.Value) bool {
+			return k == "bugtrack.sdk.name" || k == "bugtrack.release" || k == "bugtrack.sdk.version" || k == "server.address"
+		}),
+	); diff != "" {
+		t.Errorf("Attributes mismatch (-want +got):\n%s", diff)
+	}
+	assert.Equal(t, "test message", got[0].Logs[0].Body)
+	assert.Equal(t, bugtrack.LogLevelInfo, got[0].Logs[0].Level)
+}

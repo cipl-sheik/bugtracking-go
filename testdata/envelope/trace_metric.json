@@ -1,0 +1,74 @@
+{
+  "header": {
+    "dsn": "https://whatever@bugtrack.local/1337",
+    "sdk": {
+      "integrations": [
+        "GlobalTags",
+        "IgnoreErrors",
+        "IgnoreTransactions"
+      ],
+      "name": "bugtrack.go",
+      "packages": [
+        {
+          "name": "bugtrack-go",
+          "version": "volatile"
+        }
+      ],
+      "version": "volatile"
+    },
+    "sent_at": "volatile"
+  },
+  "items": [
+    {
+      "header": {
+        "content_type": "application/vnd.bugtrack.items.trace-metric+json",
+        "item_count": 1,
+        "length": "volatile",
+        "type": "trace_metric"
+      },
+      "payload": {
+        "items": [
+          {
+            "attributes": {
+              "bugtrack.environment": {
+                "type": "string",
+                "value": "test"
+              },
+              "bugtrack.is_localhost": {
+                "type": "boolean",
+                "value": false
+              },
+              "bugtrack.release": {
+                "type": "string",
+                "value": "app@1.0.0"
+              },
+              "bugtrack.sdk.name": {
+                "type": "string",
+                "value": "bugtrack.go"
+              },
+              "bugtrack.sdk.version": "volatile",
+              "key": {
+                "type": "string",
+                "value": "value"
+              },
+              "server.address": {
+                "type": "string",
+                "value": "golden"
+              },
+              "user.id": {
+                "type": "string",
+                "value": "42"
+              }
+            },
+            "name": "orders",
+            "timestamp": "volatile",
+            "trace_id": "volatile",
+            "type": "counter",
+            "unit": "order",
+            "value": 1
+          }
+        ]
+      }
+    }
+  ]
+}

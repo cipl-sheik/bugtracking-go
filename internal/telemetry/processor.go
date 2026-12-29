@@ -1,0 +1,62 @@
+package telemetry
+
+import (
+	"context"
+	"time"
+
+	"github.com/cipl-sheik/bugtrack-go/internal/ratelimit"
+	"github.com/cipl-sheik/bugtrack-go/protocol"
+	"github.com/cipl-sheik/bugtrack-go/report"
+)
+
+// Processor is the top-level object that wraps the scheduler and buffers.
+type Processor struct {
+	scheduler *Scheduler
+}
+
+// NewProcessor creates a new Processor with the given configuration.
+func NewProcessor(
+	buffers map[ratelimit.Category]Buffer[Item],
+	transport Transport,
+	dsn *protocol.Dsn,
+	sdkInfo func() *protocol.SdkInfo,
+	reports *report.Aggregator,
+) *Processor {
+	scheduler := NewScheduler(buffers, transport, dsn, sdkInfo, reports)
+	scheduler.Start()
+
+	return &Processor{
+		scheduler: scheduler,
+	}
+}
+
+// Add buffers item if its category has a buffer and otherwise sends it inline.
+func (b *Processor) Add(ctx context.Context, item Item) bool {
+	if _, buffered := b.scheduler.buffers[item.GetCategory()]; buffered {
+		return b.scheduler.Add(item)
+	}
+	// Unbuffered categories (synchronous delivery) are sent inline.
+	if b.scheduler.isClosed() {
+		return false
+	}
+	convertible, ok := item.(EnvelopeConvertible)
+	if !ok {
+		item.DiscardCounts().Record(b.scheduler.reports, report.ReasonInternalError)
+		return false
+	}
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	// A finished request must not cancel delivery of its own events
+	return b.scheduler.sendItem(context.WithoutCancel(ctx), convertible, false)
+}
+
+// Flush flushes with a custom context for cancellation.
+func (b *Processor) Flush(ctx context.Context) bool {
+	return b.scheduler.Flush(ctx)
+}
+
+// Close stops the buffer, flushes remaining data, and releases resources.
+func (b *Processor) Close(timeout time.Duration) {
+	b.scheduler.Stop(timeout)
+}

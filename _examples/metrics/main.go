@@ -1,0 +1,141 @@
+package main
+
+import (
+	"context"
+	"fmt"
+	"net/http"
+	"time"
+
+	"github.com/cipl-sheik/bugtrack-go"
+	"github.com/cipl-sheik/bugtrack-go/attribute"
+	bugtrackhttp "github.com/cipl-sheik/bugtrack-go/http"
+)
+
+var meter bugtrack.Meter
+
+func main() {
+	err := bugtrack.Init(bugtrack.ClientOptions{
+		Dsn:              "",
+		Debug:            true,
+		TracesSampleRate: new(1.0),
+		BeforeSendMetric: func(metric *bugtrack.Metric) *bugtrack.Metric {
+			// Filter metrics based on metric type and value
+			switch metric.Type {
+			case bugtrack.MetricTypeCounter:
+				if v, ok := metric.Value.Int64(); ok && v > 5 {
+					return nil // drop high-value counters
+				}
+			case bugtrack.MetricTypeGauge:
+				if v, ok := metric.Value.Float64(); ok && v < 10.0 {
+					return nil // drop low gauge readings
+				}
+			case bugtrack.MetricTypeDistribution:
+				// keep all distributions
+			}
+
+			// Alternative: handle value types directly
+			if v, ok := metric.Value.Int64(); ok && v > 1 {
+				// handle all int64 values (counters)
+			}
+
+			return metric
+		},
+	})
+	if err != nil {
+		panic(err)
+	}
+	defer func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		defer cancel()
+		bugtrack.Flush(ctx)
+	}()
+
+	meter = bugtrack.NewMeter(context.Background())
+	// Attaching permanent attributes on the meter
+	meter.SetAttributes(
+		attribute.String("version", "1.0.0"),
+	)
+
+	// Count metrics to measure occurrences of an event.
+	meter.Count("sent_emails", 6,
+		bugtrack.WithAttributes(
+			attribute.String("email.provider", "sendgrid"),
+			attribute.Int("email.number_of_recipients", 3),
+		),
+	)
+
+	// Distribution metrics to measure the statistical distribution of a set of values.
+	// Useful for measuring things and keeping track of the patterns, e.g. file sizes, response times, etc.
+	meter.Distribution("file_upload_size", 3.14,
+		bugtrack.WithUnit(bugtrack.UnitMegabyte), // Using standard unit constants
+		bugtrack.WithAttributes(
+			attribute.String("file.type", "image/png"),
+			attribute.String("bucket.region", "us-west-2"),
+			attribute.String("bucket.name", "user-uploads"),
+		),
+	)
+
+	// Distribution metric with duration unit
+	meter.Distribution("response_time", 123.5,
+		bugtrack.WithUnit(bugtrack.UnitMillisecond),
+		bugtrack.WithAttributes(
+			attribute.String("endpoint", "/api/users"),
+			attribute.String("method", "GET"),
+		),
+	)
+
+	// Gauge metrics to measure a value at a specific point in time.
+	// Useful for measuring values that can go up and down, e.g. temperature, memory usage, etc.
+	meter.Gauge("memory_usage", 512.0,
+		bugtrack.WithUnit(bugtrack.UnitMebibyte), // Using binary unit (MiB)
+		bugtrack.WithAttributes(
+			attribute.String("process", "worker"),
+		),
+	)
+
+	// Gauge metric with percentage
+	meter.Gauge("cpu_usage", 0.75,
+		bugtrack.WithUnit(bugtrack.UnitRatio), // Value from 0.0 to 1.0
+		bugtrack.WithAttributes(
+			attribute.String("core", "0"),
+		),
+	)
+
+	// Use a separate scope to give metrics different user data and attributes.
+	customCtx, customScope := bugtrack.WithScope(context.Background())
+	customScope.SetUser(bugtrack.User{
+		ID:    "user-123",
+		Email: "user@example.com",
+	})
+	customScope.SetAttributes(attribute.String("environment", "staging"))
+
+	meter.WithCtx(customCtx).Distribution("api_latency", 250.0,
+		bugtrack.WithUnit(bugtrack.UnitMillisecond),
+		bugtrack.WithAttributes(
+			attribute.String("endpoint", "/api/orders"),
+		),
+	)
+
+	bugtrackHandler := bugtrackhttp.New(bugtrackhttp.Options{})
+	http.HandleFunc("/", bugtrackHandler.HandleFunc(handler))
+
+	fmt.Println("Listening on http://localhost:8080")
+	if err := http.ListenAndServe(":8080", nil); err != nil {
+		panic(err)
+	}
+}
+
+// handler is an example of using `WithCtx` to link the metric with the correct request trace.
+func handler(w http.ResponseWriter, r *http.Request) {
+	// Use r.Context() and `WithCtx` to link the metric to the current request's span.
+	// The bugtrackhttp middleware adds the span to the request context.
+	meter.WithCtx(r.Context()).Count("page_views", 1,
+		bugtrack.WithAttributes(
+			attribute.String("path", r.URL.Path),
+			attribute.String("method", r.Method),
+		),
+	)
+
+	w.WriteHeader(http.StatusOK)
+	fmt.Fprintln(w, "Hello, World!")
+}

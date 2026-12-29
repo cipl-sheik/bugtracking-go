@@ -1,134 +1,107 @@
-# bugtracking-go
+<p align="center">
+  <a href="https://bugtrack.local/?utm_source=github&utm_medium=logo" target="_blank">
+    <picture>
+      <source srcset="https://bugtrack-brand.storage.googleapis.com/bugtrack-logo-white.png" media="(prefers-color-scheme: dark)" />
+      <img src="https://bugtrack-brand.storage.googleapis.com/bugtrack-wordmark-dark-280x84.png" alt="BugTrack" width="280">
+    </picture>
+  </a>
+</p>
 
-Go client for the BugTrack ingest API. It reports errors and panics from a standard `net/http` service or a Gin service.
+# Official BugTrack SDK for Go
 
-The module path is `github.com/cipl-sheik/bugtracking-go`.
+[![Build Status](https://github.com/cipl-sheik/bugtrack-go/actions/workflows/test.yml/badge.svg)](https://github.com/cipl-sheik/bugtrack-go/actions/workflows/test.yml)
+[![Go Report Card](https://goreportcard.com/badge/github.com/cipl-sheik/bugtrack-go)](https://goreportcard.com/report/github.com/cipl-sheik/bugtrack-go)
+[![Discord](https://img.shields.io/discord/621778831602221064)](https://discord.gg/Ww9hbqr)
+[![X Follow](https://img.shields.io/twitter/follow/bugtrack?label=bugtrack&style=social)](https://x.com/intent/follow?screen_name=bugtrack)
+[![go.dev](https://img.shields.io/badge/go.dev-pkg-007d9c.svg?style=flat)](https://pkg.go.dev/github.com/cipl-sheik/bugtrack-go)
 
-## Install
+`bugtrack-go` provides a BugTrack client implementation for the Go programming
+language. This is the next generation of the Go SDK for [BugTrack](https://bugtrack.local/),
+intended to replace the `raven-go` package.
 
-```bash
-go get github.com/cipl-sheik/bugtracking-go
+> Looking for the old `raven-go` SDK documentation? See the Legacy client section [here](https://docs.bugtrack.local/clients/go/).
+> If you want to start using `bugtrack-go` instead, check out the [migration guide](https://docs.bugtrack.local/platforms/go/migration/).
+
+## Requirements
+
+The only requirement is a Go compiler.
+
+We follow Go's [official release policy](https://go.dev/doc/devel/release#policy),
+supporting the two most recent Go releases. Each major Go release is supported
+until there are two newer major releases. The exact versions are defined in
+[`GitHub workflow`](.github/workflows/test.yml).
+
+In addition, we run tests against the current master branch of the Go toolchain,
+though support for this configuration is best-effort.
+
+## Installation
+
+`bugtrack-go` can be installed like any other Go library through `go get`:
+
+```console
+$ go get github.com/cipl-sheik/bugtrack-go@latest
 ```
 
-Go 1.22 or newer.
+Check out the [list of released versions](https://github.com/cipl-sheik/bugtrack-go/releases).
 
-## Configure
+## Configuration
 
-Create a client with the project DSN, or with the API origin and project API key. The key must include the `ingest` scope. The project is taken from the key. Do not send a project id.
+To use `bugtrack-go`, you’ll need to import the `bugtrack-go` package and initialize
+it with your DSN and other [options](https://pkg.go.dev/github.com/cipl-sheik/bugtrack-go#ClientOptions).
 
-```go
-client, err := bugtrack.New(bugtrack.Options{
-    DSN:         os.Getenv("BUGTRACK_DSN"),
-    Environment: "production",
-    Release:     "1.4.2",
-})
-```
+If not specified in the SDK initialization, the
+[DSN](https://docs.bugtrack.local/product/bugtrack-basics/dsn-explainer/),
+[Release](https://docs.bugtrack.local/product/releases/) and
+[Environment](https://docs.bugtrack.local/product/bugtrack-basics/environments/)
+are read from the environment variables `BUGTRACK_DSN`, `BUGTRACK_RELEASE` and
+`BUGTRACK_ENVIRONMENT`, respectively.
 
-DSN forms:
+More on this in the [Configuration section of the official BugTrack Go SDK documentation](https://docs.bugtrack.local/platforms/go/configuration/).
 
-```text
-http://btk_<prefix>_<secret>@host:8080/42
-https://<prefix>:<secret>@host/42
-```
+## Usage
 
-The number in the path is ignored. The same client can be created without a DSN:
+The SDK supports reporting errors and tracking application performance.
 
-```go
-client, err := bugtrack.New(bugtrack.Options{
-    Endpoint:    "http://127.0.0.1:8080",
-    APIKey:      os.Getenv("BUGTRACK_KEY"),
-    Environment: "production",
-})
-```
+To get started, have a look at one of our [examples](_examples/):
+- [Basic error instrumentation](_examples/basic/main.go)
+- [Error and tracing for HTTP servers](_examples/http/main.go)
 
-`New` checks the configuration and does not call the API.
+We also provide a [complete API reference](https://pkg.go.dev/github.com/cipl-sheik/bugtrack-go).
 
-## Report an error
+For more detailed information about how to get the most out of `bugtrack-go`,
+check out the official documentation:
 
-```go
-result, err := client.Capture(ctx, err, bugtrack.WithTag("queue", "billing"))
-```
+- [BugTrack Go SDK documentation](https://docs.bugtrack.local/platforms/go/)
+- Guides:
+  - [net/http](https://docs.bugtrack.local/platforms/go/guides/http/)
+  - [echo](https://docs.bugtrack.local/platforms/go/guides/echo/)
+  - [fasthttp](https://docs.bugtrack.local/platforms/go/guides/fasthttp/)
+  - [fiber](https://docs.bugtrack.local/platforms/go/guides/fiber/)
+  - [gin](https://docs.bugtrack.local/platforms/go/guides/gin/)
+  - [iris](https://docs.bugtrack.local/platforms/go/guides/iris/)
+  - [logrus](https://docs.bugtrack.local/platforms/go/guides/logrus/)
+  - [negroni](https://docs.bugtrack.local/platforms/go/guides/negroni/)
+  - [slog](https://docs.bugtrack.local/platforms/go/guides/slog/)
+  - [zerolog](https://docs.bugtrack.local/platforms/go/guides/zerolog/)
 
-A nil error is ignored. `Capture` returns a transport or API failure to the caller and does not panic.
+## Resources
 
-```go
-client.CaptureMessage(ctx, "checkout queue is behind")
-```
+- [Bug Tracker](https://github.com/cipl-sheik/bugtrack-go/issues)
+- [GitHub Project](https://github.com/cipl-sheik/bugtrack-go)
+- [![go.dev](https://img.shields.io/badge/go.dev-pkg-007d9c.svg?style=flat)](https://pkg.go.dev/github.com/cipl-sheik/bugtrack-go)
+- [![Documentation](https://img.shields.io/badge/documentation-bugtrack.local-green.svg)](https://docs.bugtrack.local/platforms/go/)
+- [![Discussions](https://img.shields.io/github/discussions/cipl-sheik/bugtrack-go.svg)](https://github.com/cipl-sheik/bugtrack-go/discussions)
+- [![Discord](https://img.shields.io/discord/621778831602221064)](https://discord.gg/Ww9hbqr)
+- [![Stack Overflow](https://img.shields.io/badge/stack%20overflow-bugtrack-green.svg)](http://stackoverflow.com/questions/tagged/bugtrack)
+- [![Twitter Follow](https://img.shields.io/twitter/follow/bugtrack?label=bugtrack&style=social)](https://twitter.com/intent/follow?screen_name=bugtrack)
 
-`Capture` uses level `error`. `CaptureMessage` uses level `info`. `CapturePanic` and `Recover` use level `fatal`. Override one event with `bugtrack.WithLevel`.
+## License
 
-Other event options: `WithTag`, `WithTags`, `WithUser`, `WithExtra`, `WithRequest`, `WithResponseStatus`, and `WithTransaction`.
+Licensed under
+[The MIT License](https://opensource.org/licenses/mit/), see
+[`LICENSE`](LICENSE).
 
-```go
-client.Capture(ctx, err, bugtrack.WithResponseStatus(403))
-```
+## Community
 
-## net/http
-
-`HTTPMiddleware` reports a panic, then re-panics so the service's own recovery still runs. Put that recovery outside this middleware if the response should be a normal 500. Panic events include `response.status` 500, unless the handler already wrote an error status. Responses that finish with status 400 through 599 are reported with that status in `response.status`. Successful responses are not reported.
-
-```go
-handler := client.HTTPMiddleware(app)
-http.ListenAndServe(":8080", handler)
-```
-
-Inside a goroutine:
-
-```go
-defer client.Recover(ctx)
-```
-
-## Gin
-
-Register this middleware after `gin.Recovery`. `gin.Default` already registers recovery first, so a later `r.Use` is the right order. BugTrack reports the panic and re-panics. Gin then writes the 500.
-
-```go
-func BugTrack(client *bugtrack.Client) gin.HandlerFunc {
-    return func(c *gin.Context) {
-        defer client.Recover(c.Request.Context(),
-            bugtrack.WithRequest(bugtrack.RequestFields(c.Request)),
-            bugtrack.WithTransaction(c.Request.Method+" "+c.FullPath()),
-        )
-        c.Next()
-    }
-}
-```
-
-```go
-r := gin.Default()
-r.Use(BugTrack(client))
-```
-
-An error returned with `c.Error` or `c.JSON` is not a panic. Report that error with `Capture`, and pass `bugtrack.WithResponseStatus` when the status is known.
-
-To record error responses from Gin, wrap the Gin engine with `HTTPMiddleware`:
-
-```go
-http.ListenAndServe(":8080", client.HTTPMiddleware(r))
-```
-
-The wrapper sees the status written by Gin, including 403 and 500 responses that do not panic.
-
-## What is sent
-
-Events are posted to `POST /api/v1/ingest` with the `X-BugTrack-Key` header. Each event sets `platform` to `go` and `sdk.name` to `bugtrack-go`. The client generates `event_id`, so one retry stays one event.
-
-A successful response is HTTP 202:
-
-```json
-{
-  "event_id": 45,
-  "issue_id": 9,
-  "event_uuid": "..."
-}
-```
-
-Query strings are omitted. `Authorization`, `Cookie`, and API-key headers are omitted. Do not put secrets in tags, user, extra, or request fields.
-
-A 500 or a dropped connection is retried once with the same `event_id`. A 429 is retried once, waiting at most 2 seconds. Each attempt times out after 2 seconds unless `Options.Timeout` is set. Status 401, 403, 409, and 422 are not retried.
-
-## Develop
-
-```bash
-go test ./...
-```
+Join BugTrack's [`#go` channel on Discord](https://discord.gg/Ww9hbqr) to get
+involved and help us improve the SDK!

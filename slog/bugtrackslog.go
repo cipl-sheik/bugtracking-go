@@ -1,0 +1,211 @@
+package bugtrackslog
+
+import (
+	"context"
+	"log/slog"
+	"slices"
+
+	"github.com/cipl-sheik/bugtrack-go"
+	"github.com/cipl-sheik/bugtrack-go/attribute"
+)
+
+// Majority of the code in this package is derived from https://github.com/samber/slog-bugtrack AND https://github.com/samber/slog-common
+// MIT License
+
+// Copyright (c) 2023 Samuel Berthe
+
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+
+// The above copyright notice and this permission notice shall be included in all
+// copies or substantial portions of the Software.
+
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+var (
+	_ slog.Handler = (*BugTrackHandler)(nil)
+)
+
+// LevelFatal is a custom [slog.Level] that maps to [bugtrack.LevelFatal].
+const LevelFatal = slog.Level(12)
+const SlogOrigin = "auto.log.slog"
+
+type Option struct {
+	// LogLevel specifies the exact log levels to capture and send to BugTrack as Log entries.
+	// Only logs at these specific levels will be processed as log entries.
+	// Defaults to []slog.Level{slog.LevelDebug, slog.LevelInfo, slog.LevelWarn, slog.LevelError, LevelFatal}.
+	LogLevel []slog.Level
+
+	// AttrFromContext is an optional slice of functions that extract attributes
+	// from the context. These functions can add additional metadata to the log entry.
+	AttrFromContext []func(ctx context.Context) []slog.Attr
+
+	// AddSource is an optional flag that, when set to true, includes the source
+	// information (such as file and line number) in the BugTrack event.
+	// This can be useful for debugging purposes.
+	AddSource bool
+
+	// ReplaceAttr is an optional function that allows for the modification or
+	// replacement of attributes in the log record. This can be used to filter
+	// or transform attributes before they are sent to BugTrack.
+	ReplaceAttr func(groups []string, a slog.Attr) slog.Attr
+}
+
+func (o Option) NewBugTrackHandler(ctx context.Context) slog.Handler {
+	if o.LogLevel == nil {
+		o.LogLevel = []slog.Level{slog.LevelDebug, slog.LevelInfo, slog.LevelWarn, slog.LevelError, LevelFatal}
+	}
+
+	if o.AttrFromContext == nil {
+		o.AttrFromContext = []func(ctx context.Context) []slog.Attr{}
+	}
+
+	logger := bugtrack.NewLogger(ctx)
+	logger.SetAttributes(attribute.String("bugtrack.origin", SlogOrigin))
+
+	logHandler := &logHandler{
+		option: o,
+		attrs:  []slog.Attr{},
+		groups: []string{},
+		logger: logger,
+	}
+
+	return &BugTrackHandler{
+		logHandler: logHandler,
+	}
+}
+
+type BugTrackHandler struct {
+	logHandler *logHandler
+}
+
+func (h *BugTrackHandler) Enabled(ctx context.Context, level slog.Level) bool {
+	return h.logHandler.Enabled(ctx, level)
+}
+
+func (h *BugTrackHandler) Handle(ctx context.Context, record slog.Record) error {
+	return h.logHandler.Handle(ctx, record)
+}
+
+func (h *BugTrackHandler) WithAttrs(attrs []slog.Attr) slog.Handler {
+	return &BugTrackHandler{
+		logHandler: h.logHandler.WithAttrs(attrs),
+	}
+}
+
+func (h *BugTrackHandler) WithGroup(name string) slog.Handler {
+	return &BugTrackHandler{
+		logHandler: h.logHandler.WithGroup(name),
+	}
+}
+
+type logHandler struct {
+	option Option
+	attrs  []slog.Attr
+	groups []string
+	logger bugtrack.Logger
+}
+
+func (h *logHandler) Enabled(_ context.Context, level slog.Level) bool {
+	return slices.Contains(h.option.LogLevel, level)
+}
+
+func (h *logHandler) Handle(ctx context.Context, record slog.Record) error {
+	// aggregate all attributes
+	attrs := append([]slog.Attr{}, h.attrs...)
+	attrs = append(attrs, contextExtractor(ctx, h.option.AttrFromContext)...)
+	attrs = appendRecordAttrsToAttrs(attrs, h.groups, &record)
+	if h.option.AddSource {
+		attrs = append(attrs, source(sourceKey, &record))
+	}
+	attrs = replaceAttrs(h.option.ReplaceAttr, []string{}, attrs...)
+	attrs = removeEmptyAttrs(attrs)
+
+	// Use level ranges instead of exact matches to support custom levels
+	switch {
+	case record.Level < slog.LevelDebug:
+		// Levels below Debug (e.g., Trace)
+		logEntry := h.logger.Trace().WithCtx(ctx)
+		for _, attr := range attrs {
+			logEntry = slogAttrToLogEntry(logEntry, "", attr)
+		}
+		logEntry.Emit(record.Message)
+	case record.Level < slog.LevelInfo:
+		// Debug level range: -4 to -1
+		logEntry := h.logger.Debug().WithCtx(ctx)
+		for _, attr := range attrs {
+			logEntry = slogAttrToLogEntry(logEntry, "", attr)
+		}
+		logEntry.Emit(record.Message)
+	case record.Level < slog.LevelWarn:
+		// Info level range: 0 to 3
+		logEntry := h.logger.Info().WithCtx(ctx)
+		for _, attr := range attrs {
+			logEntry = slogAttrToLogEntry(logEntry, "", attr)
+		}
+		logEntry.Emit(record.Message)
+	case record.Level < slog.LevelError:
+		// Warn level range: 4 to 7
+		logEntry := h.logger.Warn().WithCtx(ctx)
+		for _, attr := range attrs {
+			logEntry = slogAttrToLogEntry(logEntry, "", attr)
+		}
+		logEntry.Emit(record.Message)
+	case record.Level < LevelFatal: // custom Fatal level, keep +4 increments
+		logEntry := h.logger.Error().WithCtx(ctx)
+		for _, attr := range attrs {
+			logEntry = slogAttrToLogEntry(logEntry, "", attr)
+		}
+		logEntry.Emit(record.Message)
+	default:
+		// Fatal level range: 12 and above
+		logEntry := h.logger.Fatal().WithCtx(ctx)
+		for _, attr := range attrs {
+			logEntry = slogAttrToLogEntry(logEntry, "", attr)
+		}
+		logEntry.Emit(record.Message)
+	}
+
+	return nil
+}
+
+func (h *logHandler) WithAttrs(attrs []slog.Attr) *logHandler {
+	// Create a copy of the groups slice to avoid sharing state
+	groupsCopy := make([]string, len(h.groups))
+	copy(groupsCopy, h.groups)
+
+	return &logHandler{
+		option: h.option,
+		attrs:  appendAttrsToGroup(h.groups, h.attrs, attrs...),
+		groups: groupsCopy,
+		logger: h.logger,
+	}
+}
+
+func (h *logHandler) WithGroup(name string) *logHandler {
+	if name == "" {
+		return h
+	}
+
+	// Create a copy of the groups slice to avoid modifying the original
+	newGroups := make([]string, len(h.groups), len(h.groups)+1)
+	copy(newGroups, h.groups)
+	newGroups = append(newGroups, name)
+
+	return &logHandler{
+		option: h.option,
+		attrs:  h.attrs,
+		groups: newGroups,
+		logger: h.logger,
+	}
+}

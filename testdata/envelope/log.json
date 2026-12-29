@@ -1,0 +1,81 @@
+{
+  "header": {
+    "dsn": "https://whatever@bugtrack.local/1337",
+    "sdk": {
+      "integrations": [
+        "GlobalTags",
+        "IgnoreErrors",
+        "IgnoreTransactions"
+      ],
+      "name": "bugtrack.go",
+      "packages": [
+        {
+          "name": "bugtrack-go",
+          "version": "volatile"
+        }
+      ],
+      "version": "volatile"
+    },
+    "sent_at": "volatile"
+  },
+  "items": [
+    {
+      "header": {
+        "content_type": "application/vnd.bugtrack.items.log+json",
+        "item_count": 1,
+        "length": "volatile",
+        "type": "log"
+      },
+      "payload": {
+        "items": [
+          {
+            "attributes": {
+              "bugtrack.environment": {
+                "type": "string",
+                "value": "test"
+              },
+              "bugtrack.is_localhost": {
+                "type": "boolean",
+                "value": false
+              },
+              "bugtrack.message.parameter.0": {
+                "type": "string",
+                "value": "world"
+              },
+              "bugtrack.message.template": {
+                "type": "string",
+                "value": "hello %s"
+              },
+              "bugtrack.release": {
+                "type": "string",
+                "value": "app@1.0.0"
+              },
+              "bugtrack.sdk.name": {
+                "type": "string",
+                "value": "bugtrack.go"
+              },
+              "bugtrack.sdk.version": "volatile",
+              "key": {
+                "type": "string",
+                "value": "value"
+              },
+              "server.address": {
+                "type": "string",
+                "value": "golden"
+              },
+              "user.id": {
+                "type": "string",
+                "value": "42"
+              }
+            },
+            "body": "hello world",
+            "level": "info",
+            "severity_number": 9,
+            "timestamp": "volatile",
+            "trace_id": "volatile"
+          }
+        ]
+      }
+    }
+  ]
+}
